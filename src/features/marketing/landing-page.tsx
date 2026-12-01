@@ -32,8 +32,14 @@ function LandingHeader() {
               {text}
             </a>
           ))}
+          <Link
+            href="/login"
+            className="hover:text-primary rounded text-sm font-semibold text-slate-700"
+          >
+            Sign in
+          </Link>
           <Button asChild className="h-11 px-4">
-            <Link href="/dashboard">Explore demo</Link>
+            <Link href="/demo">Explore demo</Link>
           </Button>
         </nav>
         <div className="lg:hidden">
@@ -51,7 +57,15 @@ function LandingHeader() {
               ))}
               <DrawerLink asChild>
                 <Link
-                  href="/dashboard"
+                  href="/login"
+                  className="hover:bg-canvas rounded-xl px-4 py-3 font-semibold"
+                >
+                  Sign in
+                </Link>
+              </DrawerLink>
+              <DrawerLink asChild>
+                <Link
+                  href="/demo"
                   className="bg-primary mt-2 rounded-xl px-4 py-3 font-semibold text-white"
                 >
                   Explore demo
@@ -83,7 +97,7 @@ function LandingFooter() {
             asChild
             className="h-12 bg-emerald-300 px-5 text-base text-slate-950 hover:bg-emerald-200 focus-visible:outline-emerald-300"
           >
-            <Link href="/dashboard">Explore demo dashboard</Link>
+            <Link href="/demo">Explore demo dashboard</Link>
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-6 pt-7">

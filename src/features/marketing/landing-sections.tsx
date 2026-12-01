@@ -243,9 +243,7 @@ function CareerSprint() {
             asChild
             className="mt-6 h-12 bg-emerald-300 px-5 text-base text-slate-950 hover:bg-emerald-200 focus-visible:outline-emerald-300"
           >
-            <Link href="/dashboard#career-journey">
-              View the example career journey
-            </Link>
+            <Link href="/demo#career-journey">View the example career journey</Link>
           </Button>
         </div>
         {next && (

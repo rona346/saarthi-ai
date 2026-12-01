@@ -101,7 +101,7 @@ export function LandingHero() {
               asChild
               className="h-12 w-full bg-emerald-300 px-5 text-base text-slate-950 hover:bg-emerald-200 focus-visible:outline-emerald-300 sm:w-auto"
             >
-              <Link href="/dashboard">Explore demo dashboard</Link>
+              <Link href="/demo">Explore demo dashboard</Link>
             </Button>
             <Button
               asChild

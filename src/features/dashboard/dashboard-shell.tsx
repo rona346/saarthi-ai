@@ -1,8 +1,10 @@
 import {
   ChartNoAxesColumnIncreasing,
+  ClipboardList,
   House,
   LayoutDashboard,
   Route,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,13 +12,24 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { DrawerLink, MobileDrawer } from "@/components/ui/mobile-drawer";
 import { cn } from "@/lib/utils";
 
-const items = [
+const demoItems = [
   { href: "#overview", label: "Overview", icon: LayoutDashboard },
   { href: "#career-journey", label: "Career Journey", icon: Route },
   { href: "#progress", label: "Progress", icon: ChartNoAxesColumnIncreasing },
 ];
 
-function DashboardNav({ mobile = false }: { mobile?: boolean }) {
+const studentItems = [
+  { href: "#overview", label: "Overview", icon: LayoutDashboard },
+  {
+    href: "#skill-evidence",
+    label: "Skill evidence",
+    icon: ChartNoAxesColumnIncreasing,
+  },
+  { href: "/assessment", label: "Assessments", icon: ClipboardList },
+  { href: "/account", label: "Student account", icon: UserRound },
+];
+
+function DashboardNav({ demo, mobile = false }: { demo: boolean; mobile?: boolean }) {
   const linkClass = cn(
     "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold",
     mobile
@@ -26,12 +39,12 @@ function DashboardNav({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <nav aria-label="Dashboard navigation" className="grid gap-1">
-      {items.map(({ href, label, icon: Icon }) => {
+      {(demo ? demoItems : studentItems).map(({ href, label, icon: Icon }) => {
         const link = (
-          <a href={href} className={linkClass}>
+          <Link href={href} className={linkClass}>
             <Icon aria-hidden="true" size={19} />
             {label}
-          </a>
+          </Link>
         );
         return mobile ? (
           <DrawerLink asChild key={href}>
@@ -53,7 +66,13 @@ function DashboardNav({ mobile = false }: { mobile?: boolean }) {
   );
 }
 
-export function DashboardShell({ children }: { children: ReactNode }) {
+export function DashboardShell({
+  children,
+  demo = false,
+}: {
+  children: ReactNode;
+  demo?: boolean;
+}) {
   return (
     <div className="bg-canvas min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a
@@ -69,7 +88,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <p className="mt-12 mb-3 px-3 text-sm font-semibold text-emerald-100/80">
           Student workspace
         </p>
-        <DashboardNav />
+        <DashboardNav demo={demo} />
         <Link
           href="/"
           className="mt-auto flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-emerald-50/90 hover:bg-white/10 focus-visible:outline-emerald-300"
@@ -89,11 +108,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </p>
             <div className="lg:hidden">
               <MobileDrawer label="Dashboard navigation">
-                <DashboardNav mobile />
+                <DashboardNav demo={demo} mobile />
               </MobileDrawer>
             </div>
             <span className="text-primary hidden text-sm font-semibold lg:block">
-              Dashboard demo
+              {demo ? "Dashboard demo" : "Student dashboard"}
             </span>
           </div>
         </header>
