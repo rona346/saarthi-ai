@@ -9,7 +9,8 @@ Sprint workflow.
 
 ## Current scope
 
-**Milestones 1–4 are complete.**
+**Milestones 1–4 are complete. Milestone 5 is formally closed for its approved
+saved-roadmap engineering scope.**
 
 - **M1 — Engineering foundation.** Single Next.js application, strict TypeScript,
   and the shared design and testing foundation.
@@ -20,6 +21,14 @@ Sprint workflow.
 - **M4 — Career Intelligence Engine.** Five deterministic server-side modules
   use student evidence and the curated Career Role Catalog v1. See the
   [M4 closure report](docs/milestone-4-closure.md).
+- **M5 — Personalized Career Roadmap.** Includes deterministic previews, private
+  saved roadmaps and task progress, a versioned skill sequence, and adaptive
+  revisions that require student confirmation. See the
+  [M5 closure report](docs/milestone-5-closure.md).
+- **First Roadmap Creation Flow.** This separate follow-up is implemented and
+  locally verified. At `/dashboard/roadmap`, verified students without an active
+  roadmap can preview a plan for their saved career goal and explicitly confirm
+  to save the reviewed plan. Live rollout verification is pending.
 
 ### Career Intelligence Engine
 
@@ -66,7 +75,7 @@ Drizzle journal. Verify the server or provider endpoint and database name
 against the intended fresh target before continuing.
 
 For an **existing development database**, skip the fresh setup below. If the
-three migrations are already recorded in its Drizzle journal, go to step 4.
+four migrations are already recorded in its Drizzle journal, go to step 4.
 If its schema or journal differs, have the database owner review the target,
 applied history, and pending migrations before any changes.
 
@@ -115,8 +124,8 @@ try {
   const { rows: [journal] } = await pool.query(
     "SELECT count(*)::int AS applied FROM drizzle.__drizzle_migrations",
   );
-  if (journal.applied !== 3) throw new Error("Unexpected migration journal count.");
-  console.log("Verified three migration journal entries.");
+  if (journal.applied !== 4) throw new Error("Unexpected migration journal count.");
+  console.log("Verified four migration journal entries.");
 } catch {
   console.error("Migration setup stopped. Check the target, schema, and journal before retrying.");
   process.exitCode = 1;
@@ -127,9 +136,10 @@ try {
 ```
 
 The migrator reads `drizzle/meta/_journal.json` and applies
-`0000_identity`, `0001_student_onboarding`, and `0002_frontend_diagnostic` in
-order. If setup stops, review the database state before retrying. The migrator
-creates the journal schema and table before the migration transaction.
+`0000_identity`, `0001_student_onboarding`, `0002_frontend_diagnostic`, and
+`0003_roadmap_persistence` in order. If setup stops, review the database state
+before retrying. The migrator creates the journal schema and table before the
+migration transaction.
 
 ### 4. Start the development server
 
@@ -156,6 +166,7 @@ pnpm build
 - [Architecture](docs/architecture.md)
 - [Milestone 3 closure and QA evidence](docs/milestone-3-closure.md)
 - [Milestone 4 closure and QA evidence](docs/milestone-4-closure.md)
+- [Milestone 5 closure and QA evidence](docs/milestone-5-closure.md)
 - [Private diagnostic deployment](docs/diagnostic-deployment.md)
 - [Design system](docs/design-system.md)
 - [Architecture decisions](docs/decisions/0001-single-nextjs-application.md)

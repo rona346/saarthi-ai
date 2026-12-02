@@ -19,12 +19,13 @@ const demoItems = [
 ];
 
 const studentItems = [
-  { href: "#overview", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard#overview", label: "Overview", icon: LayoutDashboard },
   {
-    href: "#skill-evidence",
+    href: "/dashboard#skill-evidence",
     label: "Skill evidence",
     icon: ChartNoAxesColumnIncreasing,
   },
+  { href: "/dashboard/roadmap", label: "Career roadmap", icon: Route },
   { href: "/assessment", label: "Assessments", icon: ClipboardList },
   { href: "/account", label: "Student account", icon: UserRound },
 ];
