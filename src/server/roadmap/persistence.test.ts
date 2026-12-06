@@ -1023,7 +1023,7 @@ describe("protected first roadmap creation", () => {
     const owner = "initial-ui";
     await useStudent(owner);
     await ratings(owner, 3);
-    expect(renderToStaticMarkup(await RoadmapPage())).toContain("Preview my roadmap");
+    expect(renderToStaticMarkup(await RoadmapPage({}))).toContain("Preview my roadmap");
     const markup = renderToStaticMarkup(await openPreview());
     expect(markup).toContain("Unsaved preview");
     expect(markup).toContain("Frontend Developer roadmap");
@@ -1173,7 +1173,7 @@ describe("protected first roadmap creation", () => {
 describe("protected roadmap pages and completion action", () => {
   it("redirects signed-out visitors from both pages and the completion action", async () => {
     for (const open of [
-      RoadmapPage,
+      () => RoadmapPage({}),
       () => renderVersion(randomUUID()),
       () => submitCompletion(randomUUID()),
     ]) {
@@ -1186,13 +1186,13 @@ describe("protected roadmap pages and completion action", () => {
 
   it("shows distinct empty states for a supported goal and an unavailable goal", async () => {
     await useStudent("roadmap-empty");
-    const empty = renderToStaticMarkup(await RoadmapPage());
+    const empty = renderToStaticMarkup(await RoadmapPage({}));
     expect(empty).toContain("no saved roadmap");
     expect(empty).not.toContain("Skill development sequence");
     vi.mocked(getStudentRoadmapPreview).mockResolvedValueOnce({
       status: "no-supported-saved-goal",
     });
-    const unsupported = renderToStaticMarkup(await RoadmapPage());
+    const unsupported = renderToStaticMarkup(await RoadmapPage({}));
     expect(unsupported).toContain("Choose a supported career goal");
     expect(unsupported).toContain("/onboarding?step=2");
   });
@@ -1201,9 +1201,28 @@ describe("protected roadmap pages and completion action", () => {
     await useStudent("roadmap-view");
     const version = await initial();
     const previewReads = vi.mocked(getStudentRoadmapPreview).mock.calls.length;
-    const markup = renderToStaticMarkup(await RoadmapPage());
+    const markup = renderToStaticMarkup(await RoadmapPage({}));
     expect(getStudentRoadmapPreview).toHaveBeenCalledTimes(previewReads);
     expect(markup).toContain("Frontend Developer roadmap");
+    expect(markup).toContain("Current active version: Revision 1");
+    const sections = markup.match(
+      /<nav aria-label="Roadmap sections"[^>]*>(.*?)<\/nav>/,
+    )?.[1];
+    expect(sections).toBeDefined();
+    expect(sections).toContain("flex flex-wrap");
+    for (const [target, label] of [
+      ["skill-sequence-heading", "Skill development sequence"],
+      ["roadmap-milestone-core", "Core skills"],
+      ["roadmap-milestone-supporting", "Supporting skills"],
+      ["roadmap-adaptation", "Roadmap updates"],
+      ["roadmap-history", "Roadmap history"],
+    ]) {
+      expect(sections).toMatch(new RegExp(`href="#${target}"[^>]*>${label}</a>`));
+      expect(
+        markup.match(new RegExp(`id="${target}" tabindex="-1"`, "g")),
+      ).toHaveLength(1);
+    }
+    expect(markup.match(/href="#roadmap-adaptation"/g)).toHaveLength(1);
     expect(markup).toContain('<h2 id="skill-sequence-heading"');
     expect(markup).toContain("Skills in the same stage can be practised in parallel.");
     const stageOne = markup.indexOf("Stage 1");
@@ -1247,13 +1266,13 @@ describe("protected roadmap pages and completion action", () => {
           position >= 0 && (index === 0 || position > positions[index - 1]),
       ),
     ).toBe(true);
-    expect(markup.indexOf("Core skills")).toBeLessThan(
-      markup.indexOf("Supporting skills"),
+    expect(markup.indexOf('id="roadmap-milestone-core"')).toBeLessThan(
+      markup.indexOf('id="roadmap-milestone-supporting"'),
     );
     vi.mocked(revalidatePath).mockClear();
     await expect(submitCompletion(version.id)).resolves.toEqual({ completed: true });
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard/roadmap");
-    const refreshed = renderToStaticMarkup(await RoadmapPage());
+    const refreshed = renderToStaticMarkup(await RoadmapPage({}));
     expect(refreshed).toContain("1 of 6 tasks completed");
     expect(refreshed).toContain('aria-label="Task 1: HTML, Completed"');
     expect(refreshed).toContain(
@@ -1269,7 +1288,7 @@ describe("protected roadmap pages and completion action", () => {
       .spyOn(sequenceDerivation, "deriveSkillDevelopmentSequence")
       .mockReturnValueOnce({ status: "unavailable", reason: "unsupported-version" });
     try {
-      const markup = renderToStaticMarkup(await RoadmapPage());
+      const markup = renderToStaticMarkup(await RoadmapPage({}));
       expect(markup).toContain(
         "A suggested sequence is unavailable for this roadmap version.",
       );
@@ -1290,7 +1309,7 @@ describe("protected roadmap pages and completion action", () => {
     await expect(submitCompletion(second.id)).resolves.toEqual({ completed: true });
     await chooseGoal("roadmap-history-owner", "data-analyst");
     const third = await reviseFrom(second.id);
-    const markup = renderToStaticMarkup(await RoadmapPage());
+    const markup = renderToStaticMarkup(await RoadmapPage({}));
     expect(markup).toContain(`/dashboard/roadmap/${second.id}`);
     expect(markup).toContain(`/dashboard/roadmap/${first.id}`);
     expect(markup).toContain("Archived roadmap");
@@ -1302,6 +1321,12 @@ describe("protected roadmap pages and completion action", () => {
     const earlier = await renderVersion(first.id);
     expect(getStudentRoadmapPreview).toHaveBeenCalledTimes(previewReads);
     expect(historical).toContain("Archived roadmap");
+    expect(historical).toContain('aria-label="Roadmap sections"');
+    expect(historical).toContain('href="#roadmap-milestone-core"');
+    expect(historical).toContain('href="/dashboard/roadmap">Back to career roadmap');
+    expect(historical).not.toMatch(
+      /href="#roadmap-adaptation"|href="#roadmap-history"/,
+    );
     expect(historical).toContain("1 of 6 tasks completed");
     expect(historical).toContain('aria-label="Task 1: HTML, Completed"');
     expect(historical).toContain(
@@ -1315,7 +1340,7 @@ describe("protected roadmap pages and completion action", () => {
 
     await useStudent("roadmap-history-other");
     expect(await getStudentRoadmapHistory()).toEqual([]);
-    const otherRoadmap = renderToStaticMarkup(await RoadmapPage());
+    const otherRoadmap = renderToStaticMarkup(await RoadmapPage({}));
     expect(otherRoadmap).not.toContain(second.id);
     expect(otherRoadmap).not.toContain("Skill development sequence");
     await expect(renderVersion(second.id)).rejects.toMatchObject({
@@ -1325,6 +1350,36 @@ describe("protected roadmap pages and completion action", () => {
     expect(await completionsFor(first.id)).toEqual([]);
     expect(await completionsFor(second.id)).toHaveLength(1);
     expect(await completionsFor(third.id)).toEqual([]);
+  });
+
+  it("labels the current revision and uses the stored generation and save timestamps on both views", async () => {
+    await useStudent("roadmap-history-dates");
+    const first = await initial();
+    const current = await reviseFrom(first.id);
+    const generatedAt = new Date("2026-12-01T09:00:00.000Z");
+    const createdAt = new Date("2026-12-01T12:00:00.000Z");
+    await db
+      .update(roadmapVersions)
+      .set({ generatedAt, createdAt })
+      .where(eq(roadmapVersions.id, first.id));
+
+    expect(await getStudentRoadmapHistory()).toMatchObject([
+      { id: current.id },
+      { id: first.id, generatedAt, createdAt },
+    ]);
+    const active = renderToStaticMarkup(await RoadmapPage({}));
+    expect(active).toContain("Current active version: Revision 2");
+    expect(active).toContain("Previous version");
+    expect(active).toContain(`href="/dashboard/roadmap/${first.id}"`);
+    expect(active).not.toContain(`href="/dashboard/roadmap/${current.id}"`);
+    for (const markup of [active, await renderVersion(first.id)]) {
+      expect(markup).toMatch(
+        /Generated:<\/dt>\s*<dd[^>]*><time dateTime="2026-12-01T09:00:00\.000Z"/,
+      );
+      expect(markup).toMatch(
+        /Saved:<\/dt>\s*<dd[^>]*><time dateTime="2026-12-01T12:00:00\.000Z"/,
+      );
+    }
   });
 
   it("returns safe errors without refreshing or writing when completion fails", async () => {
@@ -1389,7 +1444,7 @@ describe("protected active roadmap adaptation UI", () => {
     expect(markup).toContain("Apply revision");
     expect(markup).toContain("Keep current roadmap");
     expect(markup).not.toContain(request.comparisonToken);
-    expect(renderToStaticMarkup(await RoadmapPage())).not.toContain("Apply revision");
+    expect(renderToStaticMarkup(await RoadmapPage({}))).not.toContain("Apply revision");
     expect(await getStudentRoadmapHistory()).toHaveLength(1);
 
     vi.mocked(revalidatePath).mockClear();

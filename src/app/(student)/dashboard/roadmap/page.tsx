@@ -24,7 +24,7 @@ export default async function RoadmapPage({
   searchParams,
 }: {
   searchParams?: Promise<{ review?: string | string[]; preview?: string | string[] }>;
-} = {}) {
+}) {
   const active = await getStudentActiveRoadmap();
   const history = await getStudentRoadmapHistory();
   if (!active) {
@@ -62,12 +62,6 @@ export default async function RoadmapPage({
       : undefined;
   return (
     <div className="grid gap-5">
-      <a
-        href="#roadmap-adaptation"
-        className="text-primary inline-flex min-h-11 w-fit items-center text-sm font-semibold underline"
-      >
-        Roadmap updates
-      </a>
       <RoadmapView
         preview={active.preview}
         version={version}
@@ -78,7 +72,7 @@ export default async function RoadmapPage({
         active={{ versionId: version.id, preview: active.preview }}
         review={review}
       />
-      <RoadmapHistory versions={history} currentId={version.id} />
+      <RoadmapHistory versions={history} currentVersion={version} />
     </div>
   );
 }

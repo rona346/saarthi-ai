@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Surface } from "@/components/ui/surface";
 import {
@@ -8,6 +8,7 @@ import {
   VerifiedSkillEvidence,
 } from "@/features/assessment/result-components";
 import { scoreChange } from "@/features/assessment/results-summary";
+import { attemptIdSchema } from "@/server/assessment/evaluation";
 import { ownedAssessment } from "@/server/assessment/store";
 import { requireVerifiedStudent } from "@/server/auth/session";
 import { getDatabase } from "@/server/db/client";
@@ -19,16 +20,32 @@ async function DiagnosticResults({
 }: PageProps<"/assessment/results/[attemptId]">) {
   const student = await requireVerifiedStudent();
   const { attemptId } = await params;
+  if (!attemptIdSchema.safeParse(attemptId).success) notFound();
   const attempt = await Promise.resolve()
     .then(() => ownedAssessment(getDatabase(), student.id, attemptId, "results"))
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      unstable_rethrow(error);
+      return undefined;
+    });
   if (attempt === undefined) {
     return (
       <Surface className="grid gap-3 p-6">
         <h1 className="text-xl font-semibold">Results temporarily unavailable</h1>
-        <Link href="/assessment" className="text-primary underline">
-          Back to assessment history
-        </Link>
+        <p role="status">Your submitted results couldn’t be loaded.</p>
+        <div className="flex flex-wrap gap-4">
+          <a
+            href={`/assessment/results/${attemptId}`}
+            className="text-primary inline-flex min-h-11 items-center underline"
+          >
+            Try again
+          </a>
+          <Link
+            href="/assessment"
+            className="text-primary inline-flex min-h-11 items-center underline"
+          >
+            Back to assessments
+          </Link>
+        </div>
       </Surface>
     );
   }
@@ -50,6 +67,15 @@ async function DiagnosticResults({
         <p className="text-2xl font-semibold">
           {attempt.totalPoints}/{attempt.maxPoints} points
         </p>
+        <nav
+          aria-label="Result navigation"
+          className="text-primary flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline"
+        >
+          <Link href="/assessment">Back to assessments</Link>
+          <Link href="/dashboard">Dashboard</Link>
+          <Link href="/dashboard/roadmap">Career roadmap</Link>
+          <a href="#answer-review">Jump to answer review</a>
+        </nav>
         {previous && (
           <div className="border-border grid gap-1 border-t pt-3">
             <p className="text-muted-foreground text-sm">
@@ -74,10 +100,16 @@ async function DiagnosticResults({
       </Surface>
       <VerifiedSkillEvidence evidence={attempt.evidence} />
       <Surface className="grid gap-5 p-6 sm:p-8">
-        <h2 className="text-xl font-semibold">Answer review</h2>
+        <h2
+          id="answer-review"
+          tabIndex={-1}
+          className="scroll-mt-6 text-xl font-semibold"
+        >
+          Answer review
+        </h2>
         <p className="text-muted-foreground text-sm">
-          Review your responses and the points earned for each part. Use the skill
-          evidence above to choose what to practise next.
+          Review your submitted responses and the points awarded for each part. Use the
+          skill evidence above to choose what to practise next.
         </p>
         {attempt.questions.map((question, index) => (
           <details key={question.id} className="border-border border-b pb-3">
@@ -103,20 +135,6 @@ async function DiagnosticResults({
             </ul>
           </details>
         ))}
-        <div className="flex flex-wrap gap-4">
-          <Link
-            href="/dashboard"
-            className="text-primary inline-flex min-h-11 w-fit items-center font-semibold underline"
-          >
-            Go to dashboard
-          </Link>
-          <Link
-            href="/assessment"
-            className="text-primary inline-flex min-h-11 w-fit items-center font-semibold underline"
-          >
-            Back to assessment history
-          </Link>
-        </div>
       </Surface>
     </>
   );

@@ -3,6 +3,7 @@ import { Badge, Surface } from "@/components/ui/surface";
 import { reviewStudentInitialRoadmap } from "@/server/roadmap/initial-roadmap-review";
 import { confirmInitialRoadmap } from "./actions";
 import { InitialRoadmapForm } from "./initial-roadmap-form";
+import { RoadmapTaskExplanation } from "./task-explanation";
 
 export async function loadInitialRoadmapPreview() {
   try {
@@ -62,13 +63,11 @@ export function InitialRoadmapPreview({
                     <li key={index}>{criterion}</li>
                   ))}
                 </ul>
-                <details className="text-muted-foreground text-sm">
-                  <summary className="text-primary min-h-11 cursor-pointer py-3 font-semibold underline">
-                    Why this task?
-                  </summary>
-                  <p>{task.explanation.roleRationale}</p>
-                  <p>{task.explanation.evidenceReason}</p>
-                </details>
+                <RoadmapTaskExplanation
+                  roleRationale={task.explanation.roleRationale}
+                  evidenceReason={task.explanation.evidenceReason}
+                  showMarker
+                />
               </li>
             ))}
           </ol>

@@ -10,7 +10,8 @@ Sprint workflow.
 ## Current scope
 
 **Milestones 1–4 are complete. Milestone 5 is formally closed for its approved
-saved-roadmap engineering scope.**
+saved-roadmap engineering scope. Milestone 6 is formally closed for its approved
+provider-disabled engineering scope.**
 
 - **M1 — Engineering foundation.** Single Next.js application, strict TypeScript,
   and the shared design and testing foundation.
@@ -29,6 +30,16 @@ saved-roadmap engineering scope.**
   locally verified. At `/dashboard/roadmap`, verified students without an active
   roadmap can preview a plan for their saved career goal and explicitly confirm
   to save the reviewed plan. Live rollout verification is pending.
+- **M6 — AI Tutor & Practice Agent.** The protected Tutor workspace provides
+  verified student context, English and Hinglish selection, curated practice,
+  hints, and deterministic feedback. Live AI explanations remain disabled.
+- **M7 — Progress Intelligence.** Formally closed with documented limitations for
+  the verified offline engineering scope. The protected Progress page separates
+  roadmap completion, assessment evidence, and self-reported confidence.
+  Authenticated browser QA remains open.
+
+**Next milestone: M8 — Integration, Security & Quality.** The kickoff is documented.
+Implementation awaits approval.
 
 ### Career Intelligence Engine
 
@@ -167,6 +178,9 @@ pnpm build
 - [Milestone 3 closure and QA evidence](docs/milestone-3-closure.md)
 - [Milestone 4 closure and QA evidence](docs/milestone-4-closure.md)
 - [Milestone 5 closure and QA evidence](docs/milestone-5-closure.md)
+- [Milestone 6 closure and QA evidence](docs/milestone-6-architecture-proposal.md#formal-closure)
+- [Milestone 7 closure and QA evidence](docs/milestone-7-closure.md)
+- [Milestone 8 kickoff and proposed execution phases](docs/milestone-8-kickoff.md)
 - [Private diagnostic deployment](docs/diagnostic-deployment.md)
 - [Design system](docs/design-system.md)
 - [Architecture decisions](docs/decisions/0001-single-nextjs-application.md)

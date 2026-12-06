@@ -5,12 +5,80 @@ import type { RoadmapPreview } from "@/server/roadmap/contract";
 import type { getStudentRoadmapHistory } from "@/server/roadmap/persistence";
 import { roadmapTaskAnchor, SkillSequenceView } from "./skill-sequence-view";
 import { TaskCompletionForm } from "./task-completion-form";
+import { RoadmapTaskExplanation } from "./task-explanation";
 
-type Version = { id: string; revision: number; generatedAt: Date };
+type Version = { id: string; revision: number; generatedAt: Date; createdAt: Date };
+const milestoneLabels = { core: "Core skills", supporting: "Supporting skills" };
+const roadmapDateFormat = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "medium",
+  timeZone: "UTC",
+});
 
 function RoadmapDate({ value }: { value: Date }) {
-  const date = value.toISOString().slice(0, 10);
-  return <time dateTime={date}>{date}</time>;
+  return (
+    <time dateTime={value.toISOString()}>{roadmapDateFormat.format(value)} UTC</time>
+  );
+}
+
+function RoadmapVersionDates({
+  generatedAt,
+  createdAt,
+}: Pick<Version, "generatedAt" | "createdAt">) {
+  return (
+    <dl className="text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <div>
+        <dt className="inline font-medium">Generated:</dt>{" "}
+        <dd className="inline">
+          <RoadmapDate value={generatedAt} />
+        </dd>
+      </div>
+      <div>
+        <dt className="inline font-medium">Saved:</dt>{" "}
+        <dd className="inline">
+          <RoadmapDate value={createdAt} />
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function RoadmapSectionLinks({
+  milestones,
+  active,
+}: {
+  milestones: RoadmapPreview["milestones"];
+  active: boolean;
+}) {
+  const sections = [
+    { id: "skill-sequence-heading", label: "Skill development sequence" },
+    ...milestones.map(({ id }) => ({
+      id: `roadmap-milestone-${id}`,
+      label: milestoneLabels[id],
+    })),
+    ...(active
+      ? [
+          { id: "roadmap-adaptation", label: "Roadmap updates" },
+          { id: "roadmap-history", label: "Roadmap history" },
+        ]
+      : []),
+  ];
+  return (
+    <nav aria-label="Roadmap sections">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1">
+        {sections.map(({ id, label }) => (
+          <li key={id} className="min-w-0">
+            <a
+              href={`#${id}`}
+              className="text-primary inline-flex min-h-11 items-center text-sm font-semibold underline"
+            >
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 export function RoadmapView({
@@ -47,10 +115,13 @@ export function RoadmapView({
           {preview.targetRole.label} roadmap
         </h1>
         <p className="text-muted-foreground text-sm">
-          Revision {version.revision} · Generated{" "}
-          <RoadmapDate value={version.generatedAt} /> · Planning rules v
-          {preview.planningVersion} · Role catalog v{preview.catalogVersion}
+          Revision {version.revision} · Planning rules v{preview.planningVersion} · Role
+          catalog v{preview.catalogVersion}
         </p>
+        <RoadmapVersionDates
+          generatedAt={version.generatedAt}
+          createdAt={version.createdAt}
+        />
         <p className="text-sm font-medium">
           {completed.size
             ? `${completed.size} of ${taskCount} tasks completed`
@@ -59,14 +130,21 @@ export function RoadmapView({
         {mode !== "active" && (
           <p className="text-muted-foreground text-sm">Read-only roadmap history.</p>
         )}
+        <RoadmapSectionLinks
+          milestones={preview.milestones}
+          active={mode === "active"}
+        />
       </Surface>
       <SkillSequenceView preview={preview} completedTaskKeys={completed} />
       {preview.milestones.map((milestone) => (
         <Surface key={milestone.id} className="grid min-w-0 gap-4 p-5 sm:p-6">
           <header>
-            <h2 className="text-xl font-semibold">
-              {milestone.position}.{" "}
-              {milestone.id === "core" ? "Core skills" : "Supporting skills"}
+            <h2
+              id={`roadmap-milestone-${milestone.id}`}
+              tabIndex={-1}
+              className="scroll-mt-24 text-xl font-semibold"
+            >
+              {milestone.position}. {milestoneLabels[milestone.id]}
             </h2>
             <p className="text-muted-foreground mt-1 text-sm">{milestone.goal}</p>
           </header>
@@ -103,15 +181,10 @@ export function RoadmapView({
                       ))}
                     </ol>
                   </div>
-                  <details className="text-muted-foreground text-sm">
-                    <summary className="text-primary flex min-h-11 cursor-pointer items-center font-semibold underline">
-                      Why this task?
-                    </summary>
-                    <p className="mb-1 wrap-break-word">
-                      {task.explanation.roleRationale}
-                    </p>
-                    <p className="wrap-break-word">{task.explanation.evidenceReason}</p>
-                  </details>
+                  <RoadmapTaskExplanation
+                    roleRationale={task.explanation.roleRationale}
+                    evidenceReason={task.explanation.evidenceReason}
+                  />
                   {mode === "active" && (
                     <TaskCompletionForm
                       key={version.id}
@@ -133,22 +206,30 @@ export function RoadmapView({
 
 export function RoadmapHistory({
   versions,
-  currentId,
+  currentVersion,
 }: {
   versions: Awaited<ReturnType<typeof getStudentRoadmapHistory>>;
-  currentId?: string;
+  currentVersion?: Version;
 }) {
-  const previous = versions.filter(({ id }) => id !== currentId);
+  const previous = versions.filter(({ id }) => id !== currentVersion?.id);
   return (
     <Surface className="grid gap-2 p-5 sm:p-6">
-      <h2 className="text-xl font-semibold">Roadmap history</h2>
+      <h2
+        id="roadmap-history"
+        tabIndex={-1}
+        className="scroll-mt-24 text-xl font-semibold"
+      >
+        Roadmap history
+      </h2>
+      {currentVersion && (
+        <p className="text-muted-foreground text-sm">
+          Current active version: Revision {currentVersion.revision}
+        </p>
+      )}
       {previous.length ? (
         <ul className="divide-border divide-y">
           {previous.map((version) => (
-            <li
-              key={version.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
-            >
+            <li key={version.id} className="grid justify-items-start gap-1 py-2">
               <Link
                 href={`/dashboard/roadmap/${version.id}`}
                 className="text-primary inline-flex min-h-11 items-center font-semibold underline"
@@ -156,9 +237,12 @@ export function RoadmapHistory({
                 {version.targetRoleLabel} · Revision {version.revision}
               </Link>
               <span className="text-muted-foreground text-sm">
-                {version.archivedAt ? "Archived roadmap" : "Saved version"} ·{" "}
-                <RoadmapDate value={version.generatedAt} />
+                {version.archivedAt ? "Archived roadmap" : "Previous version"}
               </span>
+              <RoadmapVersionDates
+                generatedAt={version.generatedAt}
+                createdAt={version.createdAt}
+              />
             </li>
           ))}
         </ul>

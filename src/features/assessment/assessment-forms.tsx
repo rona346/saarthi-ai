@@ -1,6 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { saveDiagnostic, startDiagnostic } from "./actions";
@@ -31,15 +37,31 @@ export function AttemptForm({
   questions: readonly QuestionPrompt[];
   answers: AnswerSet;
 }) {
-  const [state, action, pending] = useActionState(saveDiagnostic, {});
+  const inFlight = useRef(false);
+  const [mode, setMode] = useState<"draft" | "submit">("draft");
+  const [state, action, pending] = useActionState(
+    async (previous: Awaited<ReturnType<typeof saveDiagnostic>>, form: FormData) => {
+      try {
+        return await saveDiagnostic(previous, form);
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    {},
+  );
+  const unanswered =
+    state.error && questions.find(({ id }) => id === state.missingQuestionId);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending || inFlight.current) return;
     const form = new FormData(
       event.currentTarget,
       (event.nativeEvent as SubmitEvent).submitter,
     );
     if (!form.has("mode")) form.set("mode", "draft");
+    inFlight.current = true;
+    setMode(form.get("mode") === "submit" ? "submit" : "draft");
     startTransition(() => action(form));
   }
 
@@ -52,7 +74,11 @@ export function AttemptForm({
             <p className="text-muted-foreground text-sm">
               {questionKinds[question.kind]}
             </p>
-            <h2 className="text-xl font-semibold" id={`title-${question.id}`}>
+            <h2
+              className="scroll-mt-6 text-xl font-semibold"
+              id={`title-${question.id}`}
+              tabIndex={-1}
+            >
               {index + 1}. {question.title}
             </h2>
           </div>
@@ -143,7 +169,7 @@ export function AttemptForm({
         </div>
         {pending && (
           <p role="status" className="text-sm">
-            Saving…
+            {mode === "submit" ? "Submitting for scoring…" : "Saving your draft…"}
           </p>
         )}
         {!pending && state.notice && (
@@ -152,9 +178,19 @@ export function AttemptForm({
           </p>
         )}
         {!pending && state.error && (
-          <p role="alert" className="text-destructive text-sm">
-            {state.error}
-          </p>
+          <div className="grid gap-1">
+            <p role="alert" className="text-destructive text-sm">
+              {state.error}
+            </p>
+            {unanswered && (
+              <a
+                href={`#title-${unanswered.id}`}
+                className="text-primary inline-flex min-h-11 w-fit items-center text-sm font-semibold underline"
+              >
+                Go to unanswered question: {unanswered.title}
+              </a>
+            )}
+          </div>
         )}
       </Surface>
     </form>

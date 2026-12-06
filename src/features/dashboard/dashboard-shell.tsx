@@ -1,69 +1,17 @@
-import {
-  ChartNoAxesColumnIncreasing,
-  ClipboardList,
-  House,
-  LayoutDashboard,
-  Route,
-  UserRound,
-} from "lucide-react";
+import { House } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
-import { DrawerLink, MobileDrawer } from "@/components/ui/mobile-drawer";
+import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { cn } from "@/lib/utils";
-
-const demoItems = [
-  { href: "#overview", label: "Overview", icon: LayoutDashboard },
-  { href: "#career-journey", label: "Career Journey", icon: Route },
-  { href: "#progress", label: "Progress", icon: ChartNoAxesColumnIncreasing },
-];
-
-const studentItems = [
-  { href: "/dashboard#overview", label: "Overview", icon: LayoutDashboard },
-  {
-    href: "/dashboard#skill-evidence",
-    label: "Skill evidence",
-    icon: ChartNoAxesColumnIncreasing,
-  },
-  { href: "/dashboard/roadmap", label: "Career roadmap", icon: Route },
-  { href: "/assessment", label: "Assessments", icon: ClipboardList },
-  { href: "/account", label: "Student account", icon: UserRound },
-];
+import { DashboardNavLinks, StudentDashboardNav } from "./dashboard-nav";
 
 function DashboardNav({ demo, mobile = false }: { demo: boolean; mobile?: boolean }) {
-  const linkClass = cn(
-    "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold",
-    mobile
-      ? "hover:bg-canvas text-ink"
-      : "text-emerald-50/90 hover:bg-white/10 focus-visible:outline-emerald-300",
-  );
-
+  if (demo) return <DashboardNavLinks demo mobile={mobile} />;
   return (
-    <nav aria-label="Dashboard navigation" className="grid gap-1">
-      {(demo ? demoItems : studentItems).map(({ href, label, icon: Icon }) => {
-        const link = (
-          <Link href={href} className={linkClass}>
-            <Icon aria-hidden="true" size={19} />
-            {label}
-          </Link>
-        );
-        return mobile ? (
-          <DrawerLink asChild key={href}>
-            {link}
-          </DrawerLink>
-        ) : (
-          <div key={href}>{link}</div>
-        );
-      })}
-      {mobile && (
-        <DrawerLink asChild>
-          <Link href="/" className={linkClass}>
-            <House aria-hidden="true" size={19} />
-            Back to website
-          </Link>
-        </DrawerLink>
-      )}
-    </nav>
+    <Suspense fallback={<DashboardNavLinks mobile={mobile} />}>
+      <StudentDashboardNav mobile={mobile} />
+    </Suspense>
   );
 }
 
@@ -77,12 +25,17 @@ export function DashboardShell({
   return (
     <div className="bg-canvas min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a
-        href="#overview"
+        href={demo ? "#overview" : "#student-main"}
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:rounded-md focus:bg-white focus:p-3"
       >
-        Skip to dashboard
+        {demo ? "Skip to dashboard" : "Skip to main content"}
       </a>
-      <aside className="bg-forest sticky top-0 hidden h-dvh flex-col p-5 text-white lg:flex">
+      <aside
+        className={cn(
+          "bg-forest sticky top-0 hidden h-dvh flex-col p-5 text-white lg:flex",
+          !demo && "overflow-y-auto",
+        )}
+      >
         <div className="px-2 py-2">
           <Wordmark inverse />
         </div>
@@ -112,12 +65,21 @@ export function DashboardShell({
                 <DashboardNav demo={demo} mobile />
               </MobileDrawer>
             </div>
-            <span className="text-primary hidden text-sm font-semibold lg:block">
-              {demo ? "Dashboard demo" : "Student dashboard"}
-            </span>
+            {demo && (
+              <span className="text-primary hidden text-sm font-semibold lg:block">
+                Dashboard demo
+              </span>
+            )}
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-5 pt-7 pb-14 sm:px-8 sm:pt-9">
+        <main
+          id={demo ? undefined : "student-main"}
+          tabIndex={demo ? undefined : -1}
+          className={cn(
+            "mx-auto max-w-7xl px-5 pt-7 pb-14 sm:px-8 sm:pt-9",
+            !demo && "scroll-mt-24",
+          )}
+        >
           {children}
         </main>
       </div>

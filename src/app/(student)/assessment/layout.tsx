@@ -17,7 +17,7 @@ export default function AssessmentLayout({ children }: LayoutProps<"/assessment"
             Student account
           </Link>
           <Link href="/assessment" className="hover:underline">
-            Assessment history
+            Assessments
           </Link>
         </nav>
       </div>

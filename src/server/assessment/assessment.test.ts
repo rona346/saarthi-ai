@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -94,6 +95,7 @@ it("rejects unknown, duplicated, non-text, oversized, and missing final answers"
   expect(readAnswers(syntheticBank, form, true)).toMatchObject({
     ok: false,
     error: expect.stringContaining("every part"),
+    missingQuestionId: "fixture-markup",
   });
   form.set("answer.fixture-markup.structure", "");
   expect(readAnswers(syntheticBank, form, false).ok).toBe(true);
@@ -225,6 +227,10 @@ describe("assessment against disposable PostgreSQL", () => {
     });
     expect(await saveAssessment(db, "owner", id, new FormData(), true)).toMatchObject({
       ok: false,
+      missingQuestionId: syntheticBank.questions[0].id,
+    });
+    expect(await ownedAssessment(db, "owner", id, "results")).toEqual({
+      state: "draft",
     });
     const resume = await ownedAssessment(db, "owner", id, "draft");
     expect(resume).toMatchObject({
@@ -436,5 +442,64 @@ describe("assessment against disposable PostgreSQL", () => {
       ]),
     });
     expect(await ownedAssessment(db, "other", retakeId, "results")).toBeNull();
+  });
+
+  it("isolates two students' answers and treats foreign and missing attempts alike", async () => {
+    const studentA = "synthetic-assessment-student-a";
+    const studentB = "synthetic-assessment-student-b";
+    for (const id of [studentA, studentB]) {
+      await db.insert(user).values({
+        id,
+        name: "Synthetic student",
+        email: `${id}@example.test`,
+        emailVerified: true,
+      });
+      await prepare(id, "frontend-developer", true);
+    }
+
+    const attemptA = await start(studentA);
+    const attemptB = await start(studentB);
+    const missing = randomUUID();
+    const answersA = completeAnswers();
+    const answersB = completeAnswers();
+    answersA.set("answer.fixture-signal.name", "student-a-answer-marker");
+    answersB.set("answer.fixture-signal.name", "student-b-answer-marker");
+    expect(await saveAssessment(db, studentA, attemptA, answersA, false)).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    expect(await saveAssessment(db, studentB, attemptB, answersB, true)).toMatchObject({
+      ok: true,
+      submitted: true,
+    });
+
+    const draft = await ownedAssessment(db, studentA, attemptA, "draft");
+    const results = await ownedAssessment(db, studentB, attemptB, "results");
+    expect(draft?.state).toBe("form");
+    expect(results?.state).toBe("results");
+    expect(JSON.stringify(draft)).toContain("student-a-answer-marker");
+    expect(JSON.stringify(results)).toContain("student-b-answer-marker");
+    expect(JSON.stringify(draft)).not.toMatch(
+      /student-b-answer-marker|example\.test|"accepted"/,
+    );
+    expect(JSON.stringify(results)).not.toMatch(
+      /student-a-answer-marker|example\.test|"accepted"|Synthetic choice rubric/,
+    );
+
+    for (const view of ["draft", "results"] as const) {
+      expect(await ownedAssessment(db, studentA, attemptB, view)).toBeNull();
+      expect(await ownedAssessment(db, studentB, attemptA, view)).toBeNull();
+      expect(await ownedAssessment(db, studentB, missing, view)).toBeNull();
+    }
+    const denied = { ok: false, error: "Assessment attempt not found." };
+    expect(await saveAssessment(db, studentB, attemptA, answersB, true)).toEqual(
+      denied,
+    );
+    expect(await saveAssessment(db, studentB, missing, answersB, true)).toEqual(denied);
+    expect(await ownedAssessment(db, studentA, attemptA, "draft")).toStrictEqual(draft);
+    expect(await ownedAssessment(db, studentB, attemptB, "results")).toStrictEqual(
+      results,
+    );
   });
 });

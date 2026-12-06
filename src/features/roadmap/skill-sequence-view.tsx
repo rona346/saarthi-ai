@@ -37,7 +37,11 @@ export function SkillSequenceView({
         aria-labelledby="skill-sequence-heading"
         className="grid gap-2 p-5 sm:p-6"
       >
-        <h2 id="skill-sequence-heading" className="text-xl font-semibold">
+        <h2
+          id="skill-sequence-heading"
+          tabIndex={-1}
+          className="scroll-mt-24 text-xl font-semibold"
+        >
           Skill development sequence
         </h2>
         <p className="text-muted-foreground text-sm">
@@ -63,7 +67,11 @@ export function SkillSequenceView({
       className="grid gap-5 p-5 sm:p-6"
     >
       <header className="grid gap-1">
-        <h2 id="skill-sequence-heading" className="text-xl font-semibold">
+        <h2
+          id="skill-sequence-heading"
+          tabIndex={-1}
+          className="scroll-mt-24 text-xl font-semibold"
+        >
           Skill development sequence
         </h2>
         <p className="text-muted-foreground text-sm">

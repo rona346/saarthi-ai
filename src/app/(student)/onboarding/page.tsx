@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
+import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { nextOnboardingStep, type OnboardingStep } from "@/features/onboarding/choices";
 import { OnboardingForm } from "@/features/onboarding/onboarding-form";
@@ -21,19 +23,6 @@ async function StudentOnboarding({
 }: Pick<PageProps<"/onboarding">, "searchParams">) {
   const student = await requireVerifiedStudent();
   const { step: requestedStep } = await searchParams;
-  const data = await loadStudentOnboarding(getDatabase(), student.id).catch(() => null);
-  if (!data) {
-    return (
-      <Surface className="mx-auto mt-10 max-w-2xl p-6">
-        <h1 className="text-ink text-2xl font-bold">Onboarding is unavailable</h1>
-        <p className="text-muted-foreground mt-2">
-          Your profile couldn’t be loaded. Please try again later.
-        </p>
-      </Surface>
-    );
-  }
-  const lastSaved = data.profile?.completedStep ?? 0;
-  const available = nextOnboardingStep(lastSaved);
   const requested =
     requestedStep === "1"
       ? 1
@@ -42,18 +31,39 @@ async function StudentOnboarding({
         : requestedStep === "3"
           ? 3
           : null;
+  const data = await Promise.resolve()
+    .then(() => loadStudentOnboarding(getDatabase(), student.id))
+    .catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    });
+  if (!data) {
+    return (
+      <Surface className="mx-auto mt-10 max-w-2xl p-6">
+        <h1 className="text-ink text-2xl font-bold">Onboarding is unavailable</h1>
+        <p role="status" className="text-muted-foreground mt-2">
+          Your profile couldn’t be loaded. Please try again later.
+        </p>
+        <Button asChild variant="outline" className="mt-3 h-11 px-4">
+          <a href={requested ? `/onboarding?step=${requested}` : "/onboarding"}>
+            Try again
+          </a>
+        </Button>
+      </Surface>
+    );
+  }
+  const lastSaved = data.profile?.completedStep ?? 0;
+  const available = nextOnboardingStep(lastSaved);
   const step: OnboardingStep =
     requested && requested <= available ? requested : lastSaved === 3 ? 1 : available;
 
   return (
     <Surface className="text-ink mx-auto my-8 w-full max-w-2xl p-5 sm:p-8">
-      <Link href="/account" className="text-primary text-sm font-semibold underline">
-        Back to account
-      </Link>
-      <p className="text-primary mt-5 text-sm font-semibold">Step {step} of 3</p>
+      <p className="text-primary text-sm font-semibold">Step {step} of 3</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight">{steps[step - 1]}</h1>
       <p className="text-muted-foreground mt-2">
-        Each step saves to your account when you continue.
+        Continue saves this step to your account. When you move between steps, you
+        return to your saved values.
       </p>
       <nav aria-label="Onboarding steps" className="mt-5">
         <ol className="grid gap-2 sm:grid-cols-3">
@@ -67,6 +77,9 @@ async function StudentOnboarding({
                     className="bg-mint text-forest block rounded-lg px-3 py-2 text-sm font-semibold"
                   >
                     {label}
+                    <span className="block text-xs font-medium">
+                      Current step{id <= lastSaved ? " · Saved" : ""}
+                    </span>
                   </span>
                 ) : id <= available ? (
                   <Link
@@ -74,10 +87,14 @@ async function StudentOnboarding({
                     className="text-primary block rounded-lg px-3 py-2 text-sm font-semibold underline"
                   >
                     {label}
+                    <span className="block text-xs font-medium">
+                      {id <= lastSaved ? "Saved" : "Available"}
+                    </span>
                   </Link>
                 ) : (
                   <span className="text-muted-foreground block px-3 py-2 text-sm">
                     {label}
+                    <span className="block text-xs">Not yet available</span>
                   </span>
                 )}
               </li>
@@ -93,8 +110,22 @@ async function StudentOnboarding({
 export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
   return (
     <main className="bg-canvas min-h-dvh px-5 py-6 sm:px-8">
-      <Wordmark />
-      <Suspense fallback={<p className="mt-8 text-center">Loading your profile…</p>}>
+      <header className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
+        <Wordmark />
+        <Link
+          href="/account"
+          className="text-primary inline-flex min-h-11 items-center text-sm font-semibold underline"
+        >
+          Back to account
+        </Link>
+      </header>
+      <Suspense
+        fallback={
+          <p role="status" className="mt-8 text-center">
+            Loading your profile…
+          </p>
+        }
+      >
         <StudentOnboarding searchParams={searchParams} />
       </Suspense>
     </main>

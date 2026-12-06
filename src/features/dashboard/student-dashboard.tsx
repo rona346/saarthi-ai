@@ -8,33 +8,109 @@ import {
 } from "@/features/assessment/result-components";
 import { confidenceLevels } from "@/features/onboarding/choices";
 import type { loadAssessmentOverview } from "@/server/assessment/store";
+import type { CareerContext } from "@/server/dashboard/career-context";
 
 const confidenceLabels = new Map(confidenceLevels);
 
+function DashboardHeading() {
+  return (
+    <div>
+      <h1 className="text-ink text-3xl font-bold tracking-tight">Student dashboard</h1>
+      <p className="text-muted-foreground mt-2">
+        Pick up where you left off, review your diagnostic results, or see your learning
+        progress.
+      </p>
+    </div>
+  );
+}
+
+export function DashboardStatus({ status }: { status: "loading" | "unavailable" }) {
+  return (
+    <Surface
+      id="overview"
+      className="grid scroll-mt-24 justify-items-start gap-4 p-5 sm:p-8"
+    >
+      <DashboardHeading />
+      <p role="status" className="text-muted-foreground">
+        {status === "loading"
+          ? "Loading your dashboard…"
+          : "Your dashboard overview couldn’t be loaded."}
+      </p>
+      {status === "unavailable" && (
+        <Button asChild variant="outline" className="h-11 px-4">
+          <a href="/dashboard">Try again</a>
+        </Button>
+      )}
+    </Surface>
+  );
+}
+
+function DashboardCareerContext({ context }: { context: CareerContext }) {
+  return (
+    <Surface className="grid gap-3 p-5 sm:p-6">
+      <h2 className="text-xl font-semibold">Career Context</h2>
+      {context.status === "unavailable" ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          Your career context couldn’t be loaded.
+        </p>
+      ) : (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground text-sm">Saved career goal</dt>
+              <dd className="font-medium">
+                {context.goalLabel ?? "No career goal saved yet."}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-sm">Active roadmap</dt>
+              <dd className="font-medium">
+                {context.roadmap.status === "none"
+                  ? "No active roadmap yet."
+                  : context.roadmap.roleLabel}
+              </dd>
+            </div>
+          </dl>
+          {context.roadmap.status === "different-goal" && (
+            <div className="grid gap-1">
+              <p className="text-muted-foreground text-sm">
+                Your saved goal is {context.goalLabel}, and your active roadmap is for{" "}
+                {context.roadmap.roleLabel}.
+              </p>
+              <Link
+                href="/dashboard/roadmap?review=updates"
+                prefetch={false}
+                className="text-primary inline-flex min-h-11 w-fit items-center text-sm font-semibold underline"
+              >
+                Review roadmap for your saved goal
+              </Link>
+            </div>
+          )}
+        </>
+      )}
+    </Surface>
+  );
+}
+
 export function StudentDashboard({
   data,
+  careerContext = { status: "unavailable" },
 }: {
   data: Awaited<ReturnType<typeof loadAssessmentOverview>>;
+  careerContext?: CareerContext;
 }) {
   const onboardingLabel = data.onboardingStarted
     ? "Resume onboarding"
     : "Start onboarding";
   const latest = data.latest;
+  const diagnostic = careerContext.status === "ready" ? careerContext.diagnostic : null;
   return (
     <div className="grid gap-5">
       <Surface
         id="overview"
         className="grid scroll-mt-24 justify-items-start gap-4 p-5 sm:p-8"
       >
-        <div>
-          <h1 className="text-ink text-3xl font-bold tracking-tight">
-            Student dashboard
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            See your diagnostic results, pick up a draft, and choose what to practise
-            next.
-          </p>
-        </div>
+        <DashboardHeading />
         <div className="flex flex-wrap gap-3">
           {data.active ? (
             <Button asChild className="h-11 px-4">
@@ -56,15 +132,19 @@ export function StudentDashboard({
               <Link href="/onboarding">Edit profile</Link>
             </Button>
           )}
+          <Button asChild variant="outline" className="h-11 px-4">
+            <Link href="/dashboard/progress">View learning progress</Link>
+          </Button>
         </div>
       </Surface>
 
+      <DashboardCareerContext context={careerContext} />
       {latest && (
         <Surface className="grid gap-3 p-5 sm:p-6">
           <h2 className="text-xl font-semibold">Latest submitted result</h2>
           <p className="text-muted-foreground text-sm">
-            Frontend Developer · Version {latest.version} · Attempt{" "}
-            {latest.attemptNumber}
+            {diagnostic?.roleLabel ?? "Diagnostic assessment"} · Version{" "}
+            {latest.version} · Attempt {latest.attemptNumber}
             {latest.submittedAt && (
               <>
                 {" "}
@@ -75,6 +155,13 @@ export function StudentDashboard({
           <p className="text-2xl font-semibold">
             {latest.totalPoints}/{latest.maxPoints} points
           </p>
+          {diagnostic?.relation === "different-goal" && (
+            <p className="text-muted-foreground text-sm">
+              This diagnostic sampled skills for {diagnostic.roleLabel}. Your saved
+              career goal is{" "}
+              {careerContext.status === "ready" && careerContext.goalLabel}.
+            </p>
+          )}
           <Button asChild variant="outline" className="h-11 w-fit px-4">
             <Link href={`/assessment/results/${latest.id}`}>View latest result</Link>
           </Button>
@@ -86,7 +173,7 @@ export function StudentDashboard({
       >
         <VerifiedSkillEvidence evidence={data.evidence} />
         <Surface className="grid content-start gap-3 p-5 sm:p-6">
-          <h2 className="text-xl font-semibold">Self-reported skills</h2>
+          <h2 className="text-xl font-semibold">Self-reported confidence</h2>
           <p className="text-muted-foreground text-sm">
             These ratings come from your profile and reflect how confident you feel.
           </p>

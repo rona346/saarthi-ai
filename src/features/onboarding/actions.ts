@@ -7,16 +7,36 @@ import { getDatabase } from "@/server/db/client";
 import { saveStudentOnboarding } from "@/server/onboarding/store";
 import { parseOnboardingForm } from "./validation";
 
+const feedbackFields = [
+  "educationLevel",
+  "program",
+  "academicStatus",
+  "interests",
+  "targetRole",
+  "ratings",
+] as const;
+export type OnboardingFeedbackField = (typeof feedbackFields)[number];
+type OnboardingFormState = {
+  error?: string;
+  fieldErrors?: Partial<Record<OnboardingFeedbackField, string>>;
+};
+
 export async function saveOnboardingStep(
-  _state: { error?: string },
+  _state: OnboardingFormState,
   form: FormData,
-): Promise<{ error?: string }> {
+): Promise<OnboardingFormState> {
   const { id } = await requireVerifiedStudent();
   const parsed = parseOnboardingForm(form);
   if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? "Check the fields and try again.",
-    };
+    const fieldErrors: NonNullable<OnboardingFormState["fieldErrors"]> = {};
+    let error: string | undefined;
+    for (const issue of parsed.error.issues) {
+      const issueField = issue.path[0] === "selection" ? issue.path[1] : issue.path[0];
+      const field = feedbackFields.find((name) => name === issueField);
+      if (field) fieldErrors[field] ??= issue.message;
+      else error ??= issue.message;
+    }
+    return { error, fieldErrors };
   }
 
   try {

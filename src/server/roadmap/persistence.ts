@@ -674,6 +674,7 @@ export async function getStudentRoadmapHistory() {
       revision: roadmapVersions.revision,
       targetRoleLabel: roadmapVersions.targetRoleLabel,
       generatedAt: roadmapVersions.generatedAt,
+      createdAt: roadmapVersions.createdAt,
       archivedAt: studentRoadmaps.archivedAt,
     })
     .from(roadmapVersions)

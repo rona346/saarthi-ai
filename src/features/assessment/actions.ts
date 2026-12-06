@@ -6,7 +6,7 @@ import { saveAssessment, startAssessment } from "@/server/assessment/store";
 import { requireVerifiedStudent } from "@/server/auth/session";
 import { getDatabase } from "@/server/db/client";
 
-type FormState = { error?: string; notice?: string };
+type FormState = { error?: string; notice?: string; missingQuestionId?: string };
 
 export async function startDiagnostic(): Promise<FormState> {
   const student = await requireVerifiedStudent();
@@ -45,7 +45,11 @@ export async function saveDiagnostic(
             "We couldn’t confirm the save. Try again or check your assessment history.",
         }) as const,
     );
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) {
+    return "missingQuestionId" in result && typeof result.missingQuestionId === "string"
+      ? { error: result.error, missingQuestionId: result.missingQuestionId }
+      : { error: result.error };
+  }
   revalidatePath("/assessment");
   revalidatePath("/dashboard");
   if (result.submitted) redirect(`/assessment/results/${id}`);

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 import { AttemptForm } from "@/features/assessment/assessment-forms";
+import { attemptIdSchema } from "@/server/assessment/evaluation";
 import { ownedAssessment } from "@/server/assessment/store";
 import { requireVerifiedStudent } from "@/server/auth/session";
 import { getDatabase } from "@/server/db/client";
@@ -11,7 +15,29 @@ export const metadata: Metadata = { title: "Diagnostic attempt | Saarthi AI" };
 async function DiagnosticAttempt({ params }: PageProps<"/assessment/[attemptId]">) {
   const student = await requireVerifiedStudent();
   const { attemptId } = await params;
-  const attempt = await ownedAssessment(getDatabase(), student.id, attemptId, "draft");
+  if (!attemptIdSchema.safeParse(attemptId).success) notFound();
+  const attempt = await Promise.resolve()
+    .then(() => ownedAssessment(getDatabase(), student.id, attemptId, "draft"))
+    .catch((error: unknown) => {
+      unstable_rethrow(error);
+      return undefined;
+    });
+  if (attempt === undefined) {
+    return (
+      <Surface className="grid gap-3 p-6">
+        <h1 className="text-xl font-semibold">Attempt temporarily unavailable</h1>
+        <p role="status">Your saved attempt couldn’t be loaded.</p>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild variant="outline" className="h-11 px-4">
+            <a href={`/assessment/${attemptId}`}>Try again</a>
+          </Button>
+          <Button asChild variant="outline" className="h-11 px-4">
+            <Link href="/assessment">Back to assessments</Link>
+          </Button>
+        </div>
+      </Surface>
+    );
+  }
   if (attempt?.state === "submitted") redirect(`/assessment/results/${attemptId}`);
   if (attempt?.state !== "form") notFound();
   return (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { StudentOnboarding } from "@/server/onboarding/store";
-import { saveOnboardingStep } from "./actions";
+import { saveOnboardingStep, type OnboardingFeedbackField } from "./actions";
 import {
   academicStatusOptions,
   compatibleAcademicStatus,
@@ -51,6 +51,29 @@ export function OnboardingForm({
     );
   }
 
+  function feedbackProps(field: OnboardingFeedbackField) {
+    const error = state.fieldErrors?.[field];
+    return {
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby": error ? `onboarding-error-${field}` : undefined,
+    };
+  }
+
+  function feedback(field: OnboardingFeedbackField) {
+    const error = state.fieldErrors?.[field];
+    return (
+      error && (
+        <span
+          id={`onboarding-error-${field}`}
+          role="alert"
+          className="text-destructive text-sm font-normal"
+        >
+          {error}
+        </span>
+      )
+    );
+  }
+
   return (
     <form
       action={submit}
@@ -66,11 +89,13 @@ export function OnboardingForm({
       <input type="hidden" name="step" value={step} />
       {step === 1 && (
         <>
-          <label className={labelClass}>
-            Education level
+          <div className={labelClass}>
+            <label htmlFor="onboarding-education-level">Education level</label>
             <select
+              id="onboarding-education-level"
               className={fieldClass}
               name="educationLevel"
+              {...feedbackProps("educationLevel")}
               required
               value={educationLevel}
               onChange={(event) => {
@@ -94,13 +119,16 @@ export function OnboardingForm({
                 </option>
               ))}
             </select>
-          </label>
-          <label className={labelClass}>
-            Degree or program
+            {feedback("educationLevel")}
+          </div>
+          <div className={labelClass}>
+            <label htmlFor="onboarding-program">Degree or program</label>
             {educationLevel === "other" ? (
               <input
+                id="onboarding-program"
                 className={fieldClass}
                 name="program"
+                {...feedbackProps("program")}
                 required
                 maxLength={120}
                 placeholder="Enter your qualification"
@@ -109,8 +137,10 @@ export function OnboardingForm({
               />
             ) : (
               <select
+                id="onboarding-program"
                 className={fieldClass}
                 name="program"
+                {...feedbackProps("program")}
                 required
                 disabled={!educationLevel}
                 value={program}
@@ -128,12 +158,17 @@ export function OnboardingForm({
                 ))}
               </select>
             )}
-          </label>
-          <label className={labelClass}>
-            Academic year or graduation status
+            {feedback("program")}
+          </div>
+          <div className={labelClass}>
+            <label htmlFor="onboarding-academic-status">
+              Academic year or graduation status
+            </label>
             <select
+              id="onboarding-academic-status"
               className={fieldClass}
               name="academicStatus"
+              {...feedbackProps("academicStatus")}
               required
               value={academicStatus}
               onChange={(event) => setAcademicStatus(event.target.value)}
@@ -147,12 +182,13 @@ export function OnboardingForm({
                 </option>
               ))}
             </select>
-          </label>
+            {feedback("academicStatus")}
+          </div>
         </>
       )}
       {step === 2 && (
         <>
-          <fieldset>
+          <fieldset {...feedbackProps("interests")}>
             <legend className="font-semibold">
               Career interests{" "}
               <span className="text-muted-foreground font-normal">(optional)</span>
@@ -177,11 +213,14 @@ export function OnboardingForm({
                 </label>
               ))}
             </div>
+            {feedback("interests")}
           </fieldset>
-          <label className={labelClass}>
-            Target role
+          <div className={labelClass}>
+            <label htmlFor="onboarding-target-role">Target role</label>
             <select
+              id="onboarding-target-role"
               name="targetRole"
+              {...feedbackProps("targetRole")}
               required
               className={fieldClass}
               defaultValue={data.targetRole ?? ""}
@@ -195,11 +234,12 @@ export function OnboardingForm({
                 </option>
               ))}
             </select>
-          </label>
+            {feedback("targetRole")}
+          </div>
         </>
       )}
       {step === 3 && (
-        <fieldset>
+        <fieldset {...feedbackProps("ratings")}>
           <legend className="font-semibold">Self-reported confidence</legend>
           <p className="text-muted-foreground mt-1 text-sm">
             Rate only the skills you want to list. These ratings describe your own
@@ -229,11 +269,17 @@ export function OnboardingForm({
               </label>
             ))}
           </div>
+          {feedback("ratings")}
         </fieldset>
       )}
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
           {state.error}
+        </p>
+      )}
+      {pending && (
+        <p role="status" className="text-muted-foreground text-sm">
+          Saving this step…
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">

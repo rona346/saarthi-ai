@@ -45,6 +45,7 @@ export function readAnswers(bank: AssessmentBank, form: FormData, complete: bool
         return {
           ok: false,
           error: `Answer every part of “${question.title}” before submitting. You can save a draft instead.`,
+          missingQuestionId: question.id,
         } as const;
       }
     }
