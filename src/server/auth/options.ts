@@ -12,6 +12,6 @@ export const authOptions = {
   },
   verification: { storeIdentifier: "hashed" },
   session: { cookieCache: { enabled: false } },
-  rateLimit: { enabled: true },
+  rateLimit: { enabled: true, storage: "database" },
   logger: { disabled: true },
 } satisfies BetterAuthOptions;

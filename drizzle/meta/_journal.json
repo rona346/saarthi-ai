@@ -29,6 +29,13 @@
       "when": 1796200609767,
       "tag": "0003_roadmap_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796572900159,
+      "tag": "0004_auth_rate_limit",
+      "breakpoints": true
     }
   ]
 }

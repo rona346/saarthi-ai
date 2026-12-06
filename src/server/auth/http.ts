@@ -137,8 +137,12 @@ export async function handleAuthPost(
 
   const retryAfter = response.headers.get("retry-after");
   if (retryAfter) safeHeaders.set("Retry-After", retryAfter);
-  if (response.status === 429)
+  if (response.status === 429) {
+    const seconds = response.headers.get("x-retry-after");
+    if (!retryAfter && seconds && /^\d+$/.test(seconds))
+      safeHeaders.set("Retry-After", seconds);
     return reply(429, "Too many attempts. Wait a moment and try again.", safeHeaders);
+  }
   if (response.status >= 500)
     return reply(503, "Authentication is temporarily unavailable.", safeHeaders);
   if (isEmailRequest) return reply(200, operation.success, safeHeaders);
