@@ -13,5 +13,6 @@ export const authOptions = {
   verification: { storeIdentifier: "hashed" },
   session: { cookieCache: { enabled: false } },
   rateLimit: { enabled: true, storage: "database" },
+  advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
   logger: { disabled: true },
 } satisfies BetterAuthOptions;
