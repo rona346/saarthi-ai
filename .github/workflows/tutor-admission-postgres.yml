@@ -40,6 +40,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts
+      - run: pnpm exec next typegen
       - run: pnpm exec tsc --noEmit
       - run: pnpm exec eslint src/server/auth/options.ts src/server/auth/index.ts src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts
       - run: pnpm exec prettier --check src/server/auth/options.ts src/server/auth/index.ts src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts docs/milestone-8-security-ownership-matrix.md
