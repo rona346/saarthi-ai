@@ -39,5 +39,5 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsx scripts/ci/prepare-admission-database.mjs
+      - run: node scripts/ci/prepare-admission-database.mjs
       - run: pnpm exec tsx scripts/ci/independent-admission-process-test.ts
