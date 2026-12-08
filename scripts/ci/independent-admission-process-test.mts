@@ -8,7 +8,7 @@ const connectionString = process.env.CI_ADMISSION_DATABASE_URL;
 if (!connectionString) throw new Error("CI_ADMISSION_DATABASE_URL is required");
 
 const worker = fileURLToPath(
-  new URL("./independent-admission-worker.ts", import.meta.url),
+  new URL("./independent-admission-worker.mts", import.meta.url),
 );
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const ownerA = "ci-admission-owner-a";
