@@ -20,7 +20,7 @@ type Message = { type: string; pid?: number; backendPid?: number; value?: unknow
 class Child {
   readonly process: ChildProcessWithoutNullStreams;
   readonly messages: Message[] = [];
-  private waiters: Array<(message: Message) => void> = [];
+  private waiters: Array<{ type: string; resolve: (message: Message) => void }> = [];
 
   constructor(limits: { student: number; application: number }) {
     this.process = spawn(pnpm, ["exec", "tsx", worker], {
@@ -42,9 +42,15 @@ class Child {
         buffered = buffered.slice(newline + 1);
         if (!line) continue;
         const message = JSON.parse(line) as Message;
-        const waiter = this.waiters.shift();
-        if (waiter) waiter(message);
-        else this.messages.push(message);
+        const waiterIndex = this.waiters.findIndex(
+          (waiter) => waiter.type === message.type,
+        );
+        if (waiterIndex >= 0) {
+          const [waiter] = this.waiters.splice(waiterIndex, 1);
+          waiter?.resolve(message);
+        } else {
+          this.messages.push(message);
+        }
       }
     });
     this.process.stderr.on("data", (chunk) => process.stderr.write(String(chunk)));
@@ -58,10 +64,7 @@ class Child {
     const index = this.messages.findIndex((message) => message.type === type);
     if (index >= 0) return Promise.resolve(this.messages.splice(index, 1)[0]);
     return new Promise<Message>((resolve) => {
-      this.waiters.push((message) => {
-        if (message.type === type) resolve(message);
-        else this.messages.push(message);
-      });
+      this.waiters.push({ type, resolve });
     });
   }
 
