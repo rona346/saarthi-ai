@@ -39,5 +39,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm exec eslint src/server/auth/options.ts src/server/auth/index.ts src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts
+      - run: pnpm exec prettier --check src/server/auth/options.ts src/server/auth/index.ts src/server/auth/options.test.ts src/server/auth/rate-limit.test.ts docs/milestone-8-security-ownership-matrix.md
       - run: node scripts/ci/prepare-admission-database.mjs
       - run: pnpm exec tsx scripts/ci/independent-admission-process-test.mts
