@@ -39,13 +39,13 @@ the data services they call enforce access.
 ## Throttling, caching, and follow-up evidence
 
 - **Authentication throttling — medium.** [Auth options](../src/server/auth/options.ts)
-  enable Better Auth rate limiting. [Auth construction](../src/server/auth/index.ts)
-  does not set a shared storage backend. The installed Better Auth default in
-  `node_modules/better-auth/dist/context/create-context.mjs` selects in-memory
-  storage when no override or secondary storage exists. The HTTP wrapper maps
-  429 responses to a safe error. Integration fixtures disable the real limiter.
-  Effective shared limits, trusted proxy behavior, and edge protection remain
-  unverified for deployment.
+  enable Better Auth database-backed rate limiting and configure `x-real-ip` as
+  the client IP header. [Auth construction](../src/server/auth/index.ts) merges
+  the framework background-task handler with the configured advanced options,
+  so the IP header setting is retained. [Rate-limit integration tests](../src/server/auth/rate-limit.test.ts)
+  exercise shared database buckets across independent auth instances using the
+  configured header. Trusted proxy provenance, Railway ingress behavior, and
+  edge protection remain unverified for deployment.
 - **Personalized caching — deployment verification open.** [Next configuration](../next.config.ts)
   enables Cache Components and partial prefetching. A source search under
   `src` found no application `use cache` or `unstable_cache` use. Navigation

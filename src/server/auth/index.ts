@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { getDatabase } from "../db/client";
 import * as authSchema from "../db/schema/auth";
 import { getAuthEnv } from "../env";
-import { authOptions } from "./options";
+import { authOptions, withAuthBackgroundTasks } from "./options";
 import { authEmailOptions } from "./email-options";
 import { deliverAuthEmail } from "./mail";
 
@@ -19,7 +19,7 @@ function createAuth() {
     ...authEmailOptions(origin, deliverAuthEmail),
     baseURL: origin,
     secret: BETTER_AUTH_SECRET,
-    advanced: { backgroundTasks: { handler: (task) => after(() => task) } },
+    advanced: withAuthBackgroundTasks({ handler: (task) => after(() => task) }),
     database: drizzleAdapter(getDatabase(), {
       provider: "pg",
       schema: authSchema,

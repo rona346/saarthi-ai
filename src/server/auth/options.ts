@@ -1,5 +1,8 @@
 import type { BetterAuthOptions } from "better-auth";
 
+type AuthAdvancedOptions = NonNullable<BetterAuthOptions["advanced"]>;
+type AuthBackgroundTasks = NonNullable<AuthAdvancedOptions["backgroundTasks"]>;
+
 export const authOptions = {
   appName: "Saarthi AI",
   emailAndPassword: {
@@ -16,3 +19,12 @@ export const authOptions = {
   advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip"] } },
   logger: { disabled: true },
 } satisfies BetterAuthOptions;
+
+export function withAuthBackgroundTasks(
+  backgroundTasks: AuthBackgroundTasks,
+): AuthAdvancedOptions {
+  return {
+    ...authOptions.advanced,
+    backgroundTasks,
+  };
+}
