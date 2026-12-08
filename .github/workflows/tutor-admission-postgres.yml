@@ -1,0 +1,43 @@
+name: Tutor admission PostgreSQL concurrency
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  independent-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_runner
+          POSTGRES_PASSWORD: ci_runner
+          POSTGRES_DB: saarthi_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_runner -d saarthi_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI_ADMISSION_DATABASE_URL: postgresql://ci_runner:ci_runner@127.0.0.1:5432/saarthi_ci
+      TUTOR_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx scripts/ci/prepare-admission-database.mjs
+      - run: pnpm exec tsx scripts/ci/independent-admission-process-test.ts
