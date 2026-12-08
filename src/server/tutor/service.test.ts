@@ -2,15 +2,48 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tutorError, tutorResponseSchema } from "./contract";
 import type { TutorProviderDiagnosticSink, TutorTransport } from "./provider";
+import type { TutorAdmissionPolicy } from "./admission";
 import { createTutorExplanationService, explainTutor } from "./service";
 
-const { session, resolveContext } = vi.hoisted(() => ({
-  session: vi.fn(),
-  resolveContext: vi.fn(),
-}));
+const { session, resolveContext, admission, admissionRequests } = vi.hoisted(() => {
+  const requests = new Set<string>();
+  return {
+    session: vi.fn(),
+    resolveContext: vi.fn(),
+    admissionRequests: requests,
+    admission: {
+      admit: vi.fn<
+        (
+          owner: string,
+          requestId: string,
+          policy: TutorAdmissionPolicy,
+        ) => Promise<
+          | { kind: "accepted"; requestId: string }
+          | { kind: "duplicate"; requestId: string }
+          | { kind: "rejected"; requestId: string; code: "rate-limited" }
+        >
+      >(async (_owner, requestId) => {
+        if (requests.has(requestId)) return { kind: "duplicate", requestId } as const;
+        requests.add(requestId);
+        return { kind: "accepted", requestId } as const;
+      }),
+      claimDispatch: vi.fn(async () => true),
+      complete: vi.fn(async () => true),
+      providerFailed: vi.fn(async () => true),
+      dispatchUnknown: vi.fn(async () => true),
+      expireAccepted: vi.fn(async () => true),
+      expireUnknown: vi.fn(async () => true),
+      recoverExpiredDispatches: vi.fn(async () => 0),
+    },
+  };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth/session", () => ({ getVerifiedStudent: session }));
 vi.mock("./context", () => ({ resolveBoundTutorContext: resolveContext }));
+vi.mock("./admission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./admission")>()),
+  createTutorAdmissionRepository: () => admission,
+}));
 
 const env = {
   TUTOR_ENABLED: "true",
@@ -20,6 +53,10 @@ const env = {
   OPENROUTER_MODEL: "fixture/tutor-model",
   GEMINI_API_KEY: "fixture-gemini-api-key",
   GEMINI_MODEL: "gemini-fixture",
+  TUTOR_STUDENT_DAILY_LIMIT: "10",
+  TUTOR_APPLICATION_DAILY_LIMIT: "100",
+  TUTOR_ADMISSION_LEASE_MS: "300000",
+  TUTOR_DISPATCH_DEADLINE_MS: "12000",
 };
 const privateOwner = "synthetic-private-owner";
 const context = {
@@ -61,6 +98,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", nativeTransport);
   session.mockResolvedValue({ id: privateOwner, name: "Private name" });
   resolveContext.mockResolvedValue(context);
+  admissionRequests.clear();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -378,5 +416,55 @@ describe("protected tutor explanations", () => {
     });
     expect(transport).toHaveBeenCalledOnce();
     expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(admission.dispatchUnknown).toHaveBeenCalledOnce();
   });
+
+  it("does not dispatch when shared admission rejects or fencing is lost", async () => {
+    const transport = vi.fn<TutorTransport>();
+    admission.admit.mockResolvedValueOnce({
+      kind: "rejected",
+      requestId: input().requestId,
+      code: "rate-limited",
+    });
+    expect(
+      await createTutorExplanationService({ env, transport, admission })(input()),
+    ).toMatchObject({ error: tutorError("rate-limited") });
+    expect(transport).not.toHaveBeenCalled();
+
+    admission.admit.mockResolvedValueOnce({
+      kind: "accepted",
+      requestId: input().requestId,
+    });
+    admission.claimDispatch.mockResolvedValueOnce(false);
+    expect(
+      await createTutorExplanationService({ env, transport, admission })(input()),
+    ).toMatchObject({ error: tutorError("duplicate-request") });
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it.each(["transport", "interrupted-body"])(
+    "records %s uncertainty as dispatch_unknown without exposing it",
+    async (kind) => {
+      const transport = vi.fn<TutorTransport>();
+      if (kind === "transport") {
+        transport.mockRejectedValueOnce(new Error("private transport detail"));
+      } else {
+        const body = new ReadableStream({
+          start(controller) {
+            controller.error(new Error("private body detail"));
+          },
+        });
+        transport.mockResolvedValueOnce(new Response(body));
+      }
+      const response = await createTutorExplanationService({
+        env: { ...env, TUTOR_TIMEOUT_MS: "100" },
+        transport,
+        admission,
+      })(input());
+      expect(response).toMatchObject({ error: tutorError("provider-unavailable") });
+      expect(JSON.stringify(response)).not.toContain("uncertain");
+      expect(admission.dispatchUnknown).toHaveBeenCalled();
+      expect(admission.providerFailed).not.toHaveBeenCalled();
+    },
+  );
 });

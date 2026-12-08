@@ -272,11 +272,16 @@ describe("offline provider adapters", () => {
       retryAfterSeconds: 20,
     });
     expect(await provider.explain(prompt)).toEqual({ ok: false, code: "rate-limited" });
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 2; i++)
       expect(await provider.explain(prompt)).toEqual({
         ok: false,
         code: "provider-unavailable",
       });
+    expect(await provider.explain(prompt)).toEqual({
+      ok: false,
+      code: "provider-unavailable",
+      uncertain: true,
+    });
     expect(transport).toHaveBeenCalledTimes(5);
     expect(
       onDiagnostic.mock.calls.map(([event]) => [event.category, event.status]),
@@ -452,6 +457,7 @@ describe("offline provider adapters", () => {
       expect(await provider.explain(prompt)).toEqual({
         ok: false,
         code: "provider-timeout",
+        uncertain: true,
       });
       expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
       expect(cancel).toHaveBeenCalledOnce();
@@ -504,6 +510,7 @@ describe("offline provider adapters", () => {
     expect(await provider.explain(prompt)).toEqual({
       ok: false,
       code: "provider-timeout",
+      uncertain: true,
     });
     const cancelled = Promise.withResolvers<void>();
     late.resolve(
@@ -531,6 +538,7 @@ describe("offline provider adapters", () => {
     expect(await factory(primary, transport, diagnostic).explain(prompt)).toEqual({
       ok: false,
       code: "provider-unavailable",
+      uncertain: true,
     });
     expect(diagnostic).toHaveBeenCalledExactlyOnceWith({
       provider: "openrouter",

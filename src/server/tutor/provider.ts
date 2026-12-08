@@ -29,8 +29,14 @@ type ProviderFailure =
         | "provider-unavailable"
         | "provider-timeout"
         | "content-unavailable";
+      uncertain?: boolean;
     }
-  | { ok: false; code: "rate-limited"; retryAfterSeconds?: number };
+  | {
+      ok: false;
+      code: "rate-limited";
+      retryAfterSeconds?: number;
+      uncertain?: boolean;
+    };
 export type TutorProviderResult =
   { ok: true; explanation: TutorExplanation } | ProviderFailure;
 export type TutorTransport = typeof fetch;
@@ -168,7 +174,7 @@ export function readTutorProviderConfig(
 
 const maxResponseBytes = 24 * 1024;
 const providerUnavailable = { ok: false, code: "provider-unavailable" } as const;
-const providerTimeout = { ok: false, code: "provider-timeout" } as const;
+const uncertain = <T extends object>(value: T) => ({ ...value, uncertain: true });
 const contentUnavailable = { ok: false, code: "content-unavailable" } as const;
 
 type BodyResult =
@@ -383,10 +389,11 @@ export function createTutorProvider(
       const timedOut = (): AttemptResult =>
         status === 429
           ? rateLimited()
-          : {
-              ...providerTimeout,
+          : uncertain({
+              ok: false as const,
+              code: "provider-timeout" as const,
               category: status === undefined ? "request-timeout" : "response-timeout",
-            };
+            });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<AttemptResult>((resolve) => {
         timer = setTimeout(() => {
@@ -429,7 +436,7 @@ export function createTutorProvider(
           const parsed = await readJson(response, controller.signal);
           if (controller.signal.aborted) return timedOut();
           if (parsed.kind === "body-read-error")
-            return { ...providerUnavailable, category: parsed.kind };
+            return { ...uncertain(providerUnavailable), category: parsed.kind };
           if (parsed.kind !== "json")
             return { ...contentUnavailable, category: parsed.kind };
           const text = request.text(parsed.value);
@@ -442,7 +449,7 @@ export function createTutorProvider(
         } catch {
           return controller.signal.aborted
             ? timedOut()
-            : { ...providerUnavailable, category: "transport-error" };
+            : { ...uncertain(providerUnavailable), category: "transport-error" };
         }
       };
       try {
