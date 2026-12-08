@@ -56,7 +56,7 @@ function request(path: string, body: object, ip: string) {
     headers: {
       Origin: origin,
       "Content-Type": "application/json",
-      "X-Forwarded-For": ip,
+      "X-Real-IP": ip,
     },
     body: JSON.stringify(body),
   });
