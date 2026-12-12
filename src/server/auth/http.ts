@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordAuthDiagnostic } from "./diagnostics";
 
 const login = z.object({
   email: z.email().max(254),
@@ -143,8 +144,13 @@ export async function handleAuthPost(
       safeHeaders.set("Retry-After", seconds);
     return reply(429, "Too many attempts. Wait a moment and try again.", safeHeaders);
   }
-  if (response.status >= 500)
+  if (response.status >= 500) {
+    recordAuthDiagnostic("better_auth_5xx", {
+      category: "better-auth",
+      status: response.status,
+    });
     return reply(503, "Authentication is temporarily unavailable.", safeHeaders);
+  }
   if (isEmailRequest) return reply(200, operation.success, safeHeaders);
   if (isVerify || isReset) return reply(400, invalidLink, safeHeaders);
   const error: unknown = await response.json().catch(() => null);
