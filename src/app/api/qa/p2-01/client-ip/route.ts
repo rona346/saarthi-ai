@@ -1,8 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
-export const runtime = "nodejs";
-
 const ENABLED_FLAG = "true";
 const TOKEN_HEADER = "x-p2-01-diagnostic-token";
 const RESERVED_SENTINELS = {
