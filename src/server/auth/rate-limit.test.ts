@@ -5,7 +5,7 @@ import { betterAuth } from "better-auth";
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/auth/[...all]/route";
 import * as authSchema from "@/server/db/schema/auth";
 import { authEmailOptions } from "./email-options";
@@ -56,7 +56,7 @@ function request(path: string, body: object, ip: string) {
     headers: {
       Origin: origin,
       "Content-Type": "application/json",
-      "X-Forwarded-For": ip,
+      "X-Real-IP": ip,
     },
     body: JSON.stringify(body),
   });
@@ -76,6 +76,10 @@ beforeAll(async () => {
 afterAll(() => local.close());
 
 describe("shared database auth rate limits", () => {
+  beforeEach(async () => {
+    await db.delete(authSchema.rateLimit);
+  });
+
   it("shares a single allowance across concurrent requests from independent auth instances", async () => {
     const first = replica();
     const second = replica();
