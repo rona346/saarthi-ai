@@ -34,6 +34,7 @@ function fixture(mailReady = true) {
           Origin: requestOrigin,
           "Content-Type": "application/json",
           Cookie: cookie,
+          "X-Real-IP": "192.0.2.10",
         },
         body: JSON.stringify(body),
       }),
@@ -57,6 +58,29 @@ function fixture(mailReady = true) {
     link,
     verify: () => post("verify-email", { token: link("verify") }),
   };
+}
+
+async function invokeWithHeaders(extraHeaders: HeadersInit) {
+  let forwardedRequest: Request | undefined;
+  const headers = new Headers(extraHeaders);
+  headers.set("Origin", origin);
+  headers.set("Content-Type", "application/json");
+  const response = await handleAuthPost(
+    new Request(`${origin}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        email: "student@example.test",
+        password: "Test-only deterministic sample",
+      }),
+    }),
+    origin,
+    async (request) => {
+      forwardedRequest = request;
+      return Response.json({ ok: true });
+    },
+  );
+  return { response, forwardedRequest };
 }
 
 describe("auth HTTP lifecycle", () => {
@@ -133,6 +157,54 @@ describe("auth HTTP lifecycle", () => {
     ).toBe(403);
     expect((await post("set-password", credentials)).status).toBe(404);
     expect(data.user).toHaveLength(0);
+  });
+});
+
+describe("trusted client IP boundary", () => {
+  it.each([
+    ["IPv4", "192.0.2.10"],
+    ["IPv6", "2001:db8::10"],
+  ])("forwards a valid %s X-Real-IP to Better Auth", async (_label, clientIp) => {
+    const { response, forwardedRequest } = await invokeWithHeaders({
+      "X-Real-IP": clientIp,
+    });
+    expect(response.status).toBe(200);
+    expect(forwardedRequest?.headers.get("x-real-ip")).toBe(clientIp);
+    expect(forwardedRequest?.headers.get("x-forwarded-for")).toBeNull();
+    expect(forwardedRequest?.headers.get("forwarded")).toBeNull();
+  });
+
+  it.each([
+    ["missing", {}],
+    ["empty", { "X-Real-IP": "" }],
+    ["malformed", { "X-Real-IP": "not-an-ip" }],
+    ["comma-separated", { "X-Real-IP": "192.0.2.10, 192.0.2.11" }],
+    ["whitespace-ambiguous", { "X-Real-IP": "192.0.2.10 192.0.2.11" }],
+    ["scoped IPv6", { "X-Real-IP": "fe80::1%eth0" }],
+  ])("rejects %s client IP before invoking Better Auth", async (_label, headers) => {
+    const { response, forwardedRequest } = await invokeWithHeaders(headers);
+    expect(response.status).toBe(400);
+    expect(forwardedRequest).toBeUndefined();
+  });
+
+  it("rejects duplicate X-Real-IP header fields before invoking Better Auth", async () => {
+    const headers = new Headers({ "X-Real-IP": "192.0.2.10" });
+    headers.append("X-Real-IP", "192.0.2.11");
+    const { response, forwardedRequest } = await invokeWithHeaders(headers);
+    expect(response.status).toBe(400);
+    expect(forwardedRequest).toBeUndefined();
+  });
+
+  it("strips forged forwarding headers while preserving the validated client IP", async () => {
+    const { response, forwardedRequest } = await invokeWithHeaders({
+      "X-Real-IP": "192.0.2.10",
+      "X-Forwarded-For": "198.51.100.20",
+      Forwarded: "for=198.51.100.20",
+    });
+    expect(response.status).toBe(200);
+    expect(forwardedRequest?.headers.get("x-real-ip")).toBe("192.0.2.10");
+    expect(forwardedRequest?.headers.get("x-forwarded-for")).toBeNull();
+    expect(forwardedRequest?.headers.get("forwarded")).toBeNull();
   });
 });
 

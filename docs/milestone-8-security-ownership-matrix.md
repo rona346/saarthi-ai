@@ -38,14 +38,26 @@ the data services they call enforce access.
 
 ## Throttling, caching, and follow-up evidence
 
-- **Authentication throttling — medium.** [Auth options](../src/server/auth/options.ts)
+- **Authentication throttling — P2-01 partially verified.** [Auth options](../src/server/auth/options.ts)
   enable Better Auth database-backed rate limiting and configure `x-real-ip` as
   the client IP header. [Auth construction](../src/server/auth/index.ts) merges
   the framework background-task handler with the configured advanced options,
-  so the IP header setting is retained. [Rate-limit integration tests](../src/server/auth/rate-limit.test.ts)
-  exercise shared database buckets across independent auth instances using the
-  configured header. Trusted proxy provenance, Railway ingress behavior, and
-  edge protection remain unverified for deployment.
+  so the IP header setting is retained. The auth HTTP boundary now requires
+  exactly one valid IPv4 or IPv6 `X-Real-IP`, rejects missing, empty, malformed,
+  comma-separated, and whitespace-ambiguous values before Better Auth runs, and
+  removes `X-Forwarded-For` and `Forwarded` before forwarding the request.
+  Focused HTTP tests cover valid IPv4/IPv6 values, invalid and ambiguous values,
+  forged forwarding headers, and preservation of the validated identity; the
+  existing [rate-limit integration tests](../src/server/auth/rate-limit.test.ts)
+  continue to cover shared database buckets, 429, `Retry-After`, and
+  `Cache-Control: no-store`. Retained public Staging probes report a normal
+  request, no unchanged `192.0.2.10` forged `X-Real-IP` sentinel, no unchanged
+  `198.51.100.20` forged `X-Forwarded-For` sentinel, and a comma-ambiguous
+  forwarded-for observation. This evidence is limited to public Staging HTTP
+  ingress; private/internal ingress and any TCP Proxy path remain unverified.
+  Disable and remove the temporary `P2_01_DIAGNOSTIC_ENABLED` and
+  `P2_01_DIAGNOSTIC_TOKEN` variables after the cleanup deployment. P2-01 is not
+  closed until the remaining ingress trust boundary is explicitly verified.
 - **Personalized caching — deployment verification open.** [Next configuration](../next.config.ts)
   enables Cache Components and partial prefetching. A source search under
   `src` found no application `use cache` or `unstable_cache` use. Navigation

@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { z } from "zod";
 
 const login = z.object({
@@ -44,6 +45,27 @@ const operations = {
 function reply(status: number, message: string, headers = new Headers()) {
   headers.set("Cache-Control", "no-store");
   return Response.json({ message }, { status, headers });
+}
+
+function sanitizedAuthHeaders(request: Request) {
+  const clientIp = request.headers.get("x-real-ip");
+  if (
+    !clientIp ||
+    clientIp !== clientIp.trim() ||
+    clientIp.includes("%") ||
+    clientIp.includes(",") ||
+    isIP(clientIp) === 0
+  ) {
+    return null;
+  }
+
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  headers.delete("x-forwarded-for");
+  headers.delete("forwarded");
+  headers.set("x-real-ip", clientIp);
+  return headers;
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -105,6 +127,8 @@ export async function handleAuthPost(
           : "Check your details and try again.",
     );
   }
+  const headers = sanitizedAuthHeaders(request);
+  if (!headers) return reply(400, "Check your details and try again.");
   if ((isSignup || isEmailRequest) && !mailReady()) {
     return reply(
       503,
@@ -112,9 +136,6 @@ export async function handleAuthPost(
     );
   }
 
-  const headers = new Headers(request.headers);
-  headers.delete("content-length");
-  headers.delete("transfer-encoding");
   const url = new URL(path, origin);
   if (isVerify && "token" in parsed.data && typeof parsed.data.token === "string") {
     url.searchParams.set("token", parsed.data.token);
