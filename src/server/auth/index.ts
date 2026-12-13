@@ -19,7 +19,10 @@ function createAuth() {
     ...authEmailOptions(origin, deliverAuthEmail),
     baseURL: origin,
     secret: BETTER_AUTH_SECRET,
-    advanced: { backgroundTasks: { handler: (task) => after(() => task) } },
+    advanced: {
+      ...authOptions.advanced,
+      backgroundTasks: { handler: (task) => after(() => task) },
+    },
     database: drizzleAdapter(getDatabase(), {
       provider: "pg",
       schema: authSchema,

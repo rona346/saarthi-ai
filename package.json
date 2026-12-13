@@ -11,6 +11,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e:smoke": "playwright test tests/e2e/browser-smoke.spec.ts --config=playwright.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check"
   },
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "@next/env": "16.4.6",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",

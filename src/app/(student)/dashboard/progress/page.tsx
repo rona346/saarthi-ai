@@ -10,6 +10,7 @@ import { ProgressOverview } from "@/features/progress/progress-overview";
 import { getRecentLearningActivity } from "@/server/progress/activity";
 import { getStudentNextStep } from "@/server/progress/next-step";
 import { getStudentProgress } from "@/server/progress/read-model";
+import { requireVerifiedStudent } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "My Learning Progress | Saarthi AI" };
 
@@ -26,6 +27,7 @@ async function RecentActivity({
 }
 
 export default async function ProgressPage() {
+  await requireVerifiedStudent();
   const result = await getStudentProgress();
   if (result.status === "unauthorized") redirect("/login");
   const nextStep = result.status === "ready" ? getStudentNextStep() : null;

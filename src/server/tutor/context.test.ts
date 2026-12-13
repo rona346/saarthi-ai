@@ -60,6 +60,10 @@ vi.mock(import("./service"), async (importOriginal) => {
         TUTOR_PRIMARY_PROVIDER: "openrouter",
         OPENROUTER_API_KEY: "synthetic-fixture-auth",
         OPENROUTER_MODEL: "fixture/tutor",
+        TUTOR_STUDENT_DAILY_LIMIT: "10",
+        TUTOR_APPLICATION_DAILY_LIMIT: "100",
+        TUTOR_ADMISSION_LEASE_MS: "300000",
+        TUTOR_DISPATCH_DEADLINE_MS: "12000",
       },
     }),
   };

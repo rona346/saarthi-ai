@@ -3,6 +3,7 @@
 import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
+  Compass,
   House,
   LayoutDashboard,
   MessageCircleQuestion,
@@ -25,8 +26,14 @@ type Item = {
 
 const demoItems: Item[] = [
   { href: "#overview", label: "Overview", icon: LayoutDashboard },
-  { href: "#career-journey", label: "Career Journey", icon: Route },
+  { href: "#onboarding", label: "Onboarding", icon: UserRound },
+  { href: "#assessment", label: "Assessment", icon: ClipboardList },
+  { href: "#career-intelligence", label: "Career Intelligence", icon: Compass },
+  { href: "#roadmap", label: "Roadmap", icon: Route },
+  { href: "#tutor", label: "AI Tutor", icon: MessageCircleQuestion },
+  { href: "#practice", label: "Practice", icon: ClipboardList },
   { href: "#progress", label: "Progress", icon: ChartNoAxesColumnIncreasing },
+  { href: "#account", label: "Account", icon: UserRound },
 ];
 
 const studentItems: Item[] = [

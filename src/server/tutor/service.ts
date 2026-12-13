@@ -26,6 +26,8 @@ import {
 } from "./admission";
 
 type ErrorCode = Parameters<typeof tutorError>[0];
+export type TutorStudentResolver = typeof getVerifiedStudent;
+export type TutorContextResolver = typeof resolveBoundTutorContext;
 const claimWindowMs = 5 * 60_000;
 const maxLocalClaims = 1024;
 
@@ -51,11 +53,15 @@ export function createTutorExplanationService({
   transport,
   onDiagnostic,
   admission,
+  studentResolver = getVerifiedStudent,
+  contextResolver = resolveBoundTutorContext,
 }: {
   env?: Record<string, string | undefined>;
   transport?: TutorTransport;
   onDiagnostic?: TutorProviderDiagnosticSink;
   admission?: TutorAdmissionRepository;
+  studentResolver?: TutorStudentResolver;
+  contextResolver?: TutorContextResolver;
 } = {}) {
   const claims = new Map<string, number>();
   let admissionRepository = admission;
@@ -72,12 +78,12 @@ export function createTutorExplanationService({
       return failure(id.success ? id.data : randomUUID(), "invalid-input");
     }
     const { requestId, target, language, question } = parsed.data;
-    const student = await getVerifiedStudent().catch(() => null);
+    const student = await studentResolver().catch(() => null);
     if (!student) return failure(requestId, "unauthenticated");
     const config = readTutorProviderConfig(env);
     if (!transport || !config) return failure(requestId, "feature-unavailable");
 
-    const resolved = await resolveBoundTutorContext(target).catch(() => null);
+    const resolved = await contextResolver(target).catch(() => null);
     if (!resolved) return failure(requestId, "context-unavailable");
     if (!resolved.ok) return failure(requestId, resolved.error.code, resolved.guidance);
     if (student.id !== resolved.ownerId) return failure(requestId, "unauthenticated");

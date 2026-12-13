@@ -17,6 +17,7 @@ import {
   getStudentRoadmapHistory,
 } from "@/server/roadmap/persistence";
 import { getStudentRoadmapPreview } from "@/server/roadmap/preview";
+import { requireVerifiedStudent } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Career roadmap | Saarthi AI" };
 
@@ -25,6 +26,7 @@ export default async function RoadmapPage({
 }: {
   searchParams?: Promise<{ review?: string | string[]; preview?: string | string[] }>;
 }) {
+  await requireVerifiedStudent();
   const active = await getStudentActiveRoadmap();
   const history = await getStudentRoadmapHistory();
   if (!active) {

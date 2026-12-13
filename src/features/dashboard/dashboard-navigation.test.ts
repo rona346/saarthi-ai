@@ -84,10 +84,20 @@ it("preserves the separate demo menu and skip target", () => {
     }),
   );
   expect(html).toContain('href="#overview"');
-  expect(html).toContain('href="#career-journey"');
+  for (const destination of [
+    "#onboarding",
+    "#assessment",
+    "#career-intelligence",
+    "#roadmap",
+    "#tutor",
+    "#practice",
+    "#progress",
+    "#account",
+  ])
+    expect(html).toContain(`href="${destination}"`);
   expect(html).toContain('href="#progress"');
   expect(html).not.toMatch(
-    /href="\/dashboard\/progress"|id="student-main"|aria-current=/,
+    /href="\/dashboard\/progress"|href="\/assessment"|href="\/dashboard\/tutor"|id="student-main"|aria-current=/,
   );
 });
 

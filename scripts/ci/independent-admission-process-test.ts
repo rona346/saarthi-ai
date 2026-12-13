@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
@@ -15,12 +16,22 @@ const ownerA = "ci-admission-owner-a";
 const ownerB = "ci-admission-owner-b";
 const pool = new Pool({ connectionString });
 
-type Message = { type: string; pid?: number; backendPid?: number; value?: unknown };
+type Message = {
+  type: string;
+  pid?: number;
+  backendPid?: number;
+  requestId?: string;
+  outcome?: string;
+  value?: unknown;
+};
+type BarrierChild = Pick<Child, "send" | "next">;
+type MessageListener = (message: Message) => void;
 
 class Child {
   readonly process: ChildProcessWithoutNullStreams;
   readonly messages: Message[] = [];
   private waiters: Array<(message: Message) => void> = [];
+  private listeners: MessageListener[] = [];
 
   constructor(limits: { student: number; application: number }) {
     this.process = spawn(pnpm, ["exec", "tsx", worker], {
@@ -42,6 +53,7 @@ class Child {
         buffered = buffered.slice(newline + 1);
         if (!line) continue;
         const message = JSON.parse(line) as Message;
+        this.listeners.forEach((listener) => listener(message));
         const waiter = this.waiters.shift();
         if (waiter) waiter(message);
         else this.messages.push(message);
@@ -50,25 +62,76 @@ class Child {
     this.process.stderr.on("data", (chunk) => process.stderr.write(String(chunk)));
   }
 
+  watch(listener: MessageListener) {
+    this.listeners.push(listener);
+    return () => {
+      this.listeners = this.listeners.filter((candidate) => candidate !== listener);
+    };
+  }
+
   send(message: object) {
     this.process.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
-  next(type: string) {
+  next(type: string, timeoutMs = 30_000) {
     const index = this.messages.findIndex((message) => message.type === type);
     if (index >= 0) return Promise.resolve(this.messages.splice(index, 1)[0]);
-    return new Promise<Message>((resolve) => {
+    return new Promise<Message>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`timed out waiting for ${type}`)),
+        timeoutMs,
+      );
       this.waiters.push((message) => {
-        if (message.type === type) resolve(message);
-        else this.messages.push(message);
+        if (message.type === type) {
+          clearTimeout(timer);
+          resolve(message);
+        } else this.messages.push(message);
       });
     });
   }
 
   stop() {
-    this.send({ type: "stop" });
+    try {
+      if (!this.process.killed) this.send({ type: "stop" });
+    } catch {
+      // The child may have exited while the parent was handling a barrier failure.
+    }
     this.process.kill();
   }
+}
+
+export async function releaseAfterGo(
+  children: readonly BarrierChild[],
+  operation: string,
+  payload: Record<string, unknown>,
+  expectedPids?: readonly (number | undefined)[],
+) {
+  // Phase B1: ask every worker to enter release-ready state. Workers must not
+  // begin the operation in response to this message.
+  children.forEach((child) => child.send({ type: "go" }));
+  const acknowledgements = await Promise.all(children.map((child) => child.next("go")));
+  const acknowledgedPids = acknowledgements.map((message) => message.pid);
+  if (new Set(acknowledgedPids).size !== acknowledgements.length)
+    throw new Error("duplicate or missing worker release acknowledgement");
+  if (
+    expectedPids &&
+    acknowledgements.some((message, index) => message.pid !== expectedPids[index])
+  )
+    throw new Error("worker release acknowledgement identity mismatch");
+
+  // Phase B2: only after every worker acknowledged release readiness may the
+  // parent enqueue either operation. The sends happen in one parent turn.
+  children.forEach((child, index) => {
+    const requestId = payload.requestId;
+    const ownerId = payload.ownerId;
+    child.send({
+      type: "run",
+      operation,
+      ...payload,
+      ...(Array.isArray(requestId) && { requestId: requestId[index] }),
+      ...(Array.isArray(ownerId) && { ownerId: ownerId[index] }),
+    });
+  });
 }
 
 const objectValue = (message: Message) => message.value as Record<string, unknown>;
@@ -106,18 +169,12 @@ async function race(
     assert.notEqual(ready[0].backendPid, ready[1].backendPid);
     children.forEach((child) => child.send({ type: "arm" }));
     await Promise.all(children.map((child) => child.next("armed")));
-    children.forEach((child, index) => {
-      child.send({ type: "go" });
-      const requestId = payload.requestId;
-      const ownerId = payload.ownerId;
-      child.send({
-        type: "run",
-        operation,
-        ...payload,
-        ...(Array.isArray(requestId) && { requestId: requestId[index] }),
-        ...(Array.isArray(ownerId) && { ownerId: ownerId[index] }),
-      });
-    });
+    await releaseAfterGo(
+      children,
+      operation,
+      payload,
+      ready.map((message) => message.pid),
+    );
     return await Promise.all(children.map((child) => child.next("done")));
   } finally {
     children.forEach((child) => child.stop());
@@ -130,6 +187,56 @@ async function status(requestId: string) {
     [requestId],
   );
   return result.rows[0]?.status;
+}
+
+async function serviceUncertainDispatch() {
+  await reset();
+  const requestId = randomUUID();
+  const children = [
+    new Child({ student: 10, application: 10 }),
+    new Child({ student: 10, application: 10 }),
+  ];
+  const dispatchEvents: Array<{ index: number; requestId?: string }> = [];
+  const unwatch = children.map((child, index) =>
+    child.watch((message) => {
+      if (message.type !== "provider-dispatch") return;
+      dispatchEvents.push({
+        index,
+        requestId: message.requestId as string | undefined,
+      });
+      if (dispatchEvents.length === 1)
+        child.send({ type: "provider-result", requestId, outcome: "uncertain" });
+    }),
+  );
+  try {
+    const ready = await Promise.all(children.map((child) => child.next("ready")));
+    assert.notEqual(ready[0].pid, ready[1].pid);
+    assert.notEqual(ready[0].backendPid, ready[1].backendPid);
+    children.forEach((child) => child.send({ type: "arm" }));
+    await Promise.all(children.map((child) => child.next("armed")));
+    await releaseAfterGo(
+      children,
+      "service",
+      { ownerId: ownerA, requestId },
+      ready.map((message) => message.pid),
+    );
+    await Promise.all(children.map((child) => child.next("done")));
+    assert.equal(dispatchEvents.length, 1);
+    assert.equal(dispatchEvents[0]?.requestId, requestId);
+    assert.equal(await status(requestId), "dispatch_unknown");
+
+    const loser = children[1 - dispatchEvents[0]!.index]!;
+    loser.send({ type: "go" });
+    await loser.next("go");
+    loser.send({ type: "run", operation: "service", ownerId: ownerA, requestId });
+    const retry = await loser.next("done");
+    assert.deepEqual(retry.value, { ok: false, errorCode: "duplicate-request" });
+    assert.equal(dispatchEvents.length, 1);
+    assert.equal(await status(requestId), "dispatch_unknown");
+  } finally {
+    unwatch.forEach((stop) => stop());
+    children.forEach((child) => child.stop());
+  }
 }
 
 async function main() {
@@ -238,11 +345,18 @@ async function main() {
   );
   await race("recover", {});
   assert.equal(await status(killedId), "dispatch_unknown");
+
+  await serviceUncertainDispatch();
   console.log("independent admission process scenarios passed");
 }
 
-try {
-  await main();
-} finally {
-  await pool.end();
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  try {
+    await main();
+  } finally {
+    await pool.end();
+  }
 }

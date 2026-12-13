@@ -13,8 +13,11 @@ export const metadata: Metadata = {
   title: "Student Dashboard | Saarthi AI",
 };
 
-async function VerifiedDashboard() {
-  const student = await requireVerifiedStudent();
+async function VerifiedDashboard({
+  student,
+}: {
+  student: { id: string; name: string };
+}) {
   const data = await Promise.resolve()
     .then(() => loadAssessmentOverview(getDatabase(), student.id))
     .catch(() => null);
@@ -23,10 +26,11 @@ async function VerifiedDashboard() {
   return <StudentDashboard data={data} careerContext={careerContext} />;
 }
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const student = await requireVerifiedStudent();
   return (
     <Suspense fallback={<DashboardStatus status="loading" />}>
-      <VerifiedDashboard />
+      <VerifiedDashboard student={student} />
     </Suspense>
   );
 }

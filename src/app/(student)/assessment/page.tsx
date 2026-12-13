@@ -12,8 +12,7 @@ import { getDatabase } from "@/server/db/client";
 
 export const metadata: Metadata = { title: "Frontend diagnostic | Saarthi AI" };
 
-async function DiagnosticHome() {
-  const student = await requireVerifiedStudent();
+async function DiagnosticHome({ student }: { student: { id: string; name: string } }) {
   const data = await Promise.resolve()
     .then(() => assessmentHome(getDatabase(), student.id))
     .catch((error: unknown) => {
@@ -100,10 +99,11 @@ async function DiagnosticHome() {
   );
 }
 
-export default function AssessmentPage() {
+export default async function AssessmentPage() {
+  const student = await requireVerifiedStudent();
   return (
     <Suspense fallback={<p role="status">Loading your assessment options…</p>}>
-      <DiagnosticHome />
+      <DiagnosticHome student={student} />
     </Suspense>
   );
 }

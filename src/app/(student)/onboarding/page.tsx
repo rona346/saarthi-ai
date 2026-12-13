@@ -20,8 +20,10 @@ const steps = [
 
 async function StudentOnboarding({
   searchParams,
-}: Pick<PageProps<"/onboarding">, "searchParams">) {
-  const student = await requireVerifiedStudent();
+  student,
+}: Pick<PageProps<"/onboarding">, "searchParams"> & {
+  student: { id: string; name: string };
+}) {
   const { step: requestedStep } = await searchParams;
   const requested =
     requestedStep === "1"
@@ -107,7 +109,10 @@ async function StudentOnboarding({
   );
 }
 
-export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
+export default async function OnboardingPage({
+  searchParams,
+}: PageProps<"/onboarding">) {
+  const student = await requireVerifiedStudent();
   return (
     <main className="bg-canvas min-h-dvh px-5 py-6 sm:px-8">
       <header className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3">
@@ -126,7 +131,7 @@ export default function OnboardingPage({ searchParams }: PageProps<"/onboarding"
           </p>
         }
       >
-        <StudentOnboarding searchParams={searchParams} />
+        <StudentOnboarding searchParams={searchParams} student={student} />
       </Suspense>
     </main>
   );

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { authEmailOptions } from "./email-options";
 import { handleAuthPost } from "./http";
 import { authOptions } from "./options";
+import { withAuthDiagnosticContext } from "./diagnostics";
 
 const origin = "https://saarthi.example.test";
 const credentials = {
@@ -60,6 +61,34 @@ function fixture(mailReady = true) {
 }
 
 describe("auth HTTP lifecycle", () => {
+  it("maps a Better Auth 5xx to the generic response and records no sensitive data", async () => {
+    const output = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const response = await withAuthDiagnosticContext("http-test-correlation", () =>
+        handleAuthPost(
+          new Request(`${origin}/api/auth/request-password-reset`, {
+            method: "POST",
+            headers: { Origin: origin, "Content-Type": "application/json" },
+            body: JSON.stringify({ email: credentials.email }),
+          }),
+          origin,
+          async () => new Response(null, { status: 502 }),
+        ),
+      );
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        message: "Authentication is temporarily unavailable.",
+      });
+      const diagnostic = output.mock.calls.flat().join(" ");
+      expect(diagnostic).toContain("better_auth_5xx");
+      expect(diagnostic).toContain("http-test-correlation");
+      expect(diagnostic).not.toContain(credentials.email);
+      expect(diagnostic).not.toContain("password");
+    } finally {
+      output.mockRestore();
+    }
+  });
+
   it("registers an unverified account without a session and rejects unverified sign-in", async () => {
     const { data, post } = fixture();
     const response = await post("sign-up/email", credentials);

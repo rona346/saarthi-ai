@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tutorError, tutorResponseSchema } from "./contract";
 import type { TutorProviderDiagnosticSink, TutorTransport } from "./provider";
 import type { TutorAdmissionPolicy } from "./admission";
-import { createTutorExplanationService, explainTutor } from "./service";
+import {
+  createTutorExplanationService,
+  explainTutor,
+  type TutorContextResolver,
+} from "./service";
 
 const { session, resolveContext, admission, admissionRequests } = vi.hoisted(() => {
   const requests = new Set<string>();
@@ -131,6 +135,64 @@ describe("protected tutor explanations", () => {
       });
     }
     expect(resolveContext).not.toHaveBeenCalled();
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("uses trusted injected student, context, admission and transport seams", async () => {
+    const transport = vi
+      .fn<TutorTransport>()
+      .mockImplementation(async () => routerReply());
+    const injectedAdmission = {
+      ...admission,
+      admit: vi.fn(async (_owner: string, requestId: string) => ({
+        kind: "accepted" as const,
+        requestId,
+      })),
+      claimDispatch: vi.fn(async () => true),
+      complete: vi.fn(async () => true),
+    };
+    const studentResolver = vi.fn(async () => ({
+      id: privateOwner,
+      name: "Synthetic",
+    }));
+    const contextResolver = vi.fn<TutorContextResolver>(
+      async () => context as Awaited<ReturnType<TutorContextResolver>>,
+    );
+    const explain = createTutorExplanationService({
+      env,
+      transport,
+      admission: injectedAdmission,
+      studentResolver,
+      contextResolver,
+    });
+    const response = await explain(input());
+    expect(response.ok).toBe(true);
+    expect(studentResolver).toHaveBeenCalledOnce();
+    expect(contextResolver).toHaveBeenCalledOnce();
+    expect(injectedAdmission.admit).toHaveBeenCalledOnce();
+    expect(injectedAdmission.claimDispatch).toHaveBeenCalledOnce();
+    expect(injectedAdmission.complete).toHaveBeenCalledOnce();
+    expect(transport).toHaveBeenCalledOnce();
+    expect(session).not.toHaveBeenCalled();
+    expect(resolveContext).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when an injected verified-student resolver returns no student", async () => {
+    const transport = vi.fn<TutorTransport>();
+    const contextResolver = vi.fn<TutorContextResolver>(
+      async () => context as Awaited<ReturnType<TutorContextResolver>>,
+    );
+    const explain = createTutorExplanationService({
+      env,
+      transport,
+      studentResolver: async () => null,
+      contextResolver,
+    });
+    expect(await explain(input())).toMatchObject({
+      ok: false,
+      error: tutorError("unauthenticated"),
+    });
+    expect(contextResolver).not.toHaveBeenCalled();
     expect(transport).not.toHaveBeenCalled();
   });
 

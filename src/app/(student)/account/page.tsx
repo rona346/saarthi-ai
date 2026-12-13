@@ -11,8 +11,7 @@ import { readOnboardingProgress } from "@/server/onboarding/store";
 
 export const metadata: Metadata = { title: "Student account | Saarthi AI" };
 
-async function StudentAccount() {
-  const student = await requireVerifiedStudent();
+async function StudentAccount({ student }: { student: { id: string; name: string } }) {
   const progress = await Promise.resolve()
     .then(() => readOnboardingProgress(getDatabase(), student.id))
     .catch(() => null);
@@ -72,7 +71,8 @@ async function StudentAccount() {
   );
 }
 
-export default function AccountPage() {
+export default async function AccountPage() {
+  const student = await requireVerifiedStudent();
   return (
     <main className="bg-canvas text-ink min-h-dvh px-5 py-6 sm:px-8">
       <div className="mx-auto grid max-w-3xl gap-5">
@@ -96,7 +96,7 @@ export default function AccountPage() {
             </Surface>
           }
         >
-          <StudentAccount />
+          <StudentAccount student={student} />
         </Suspense>
       </div>
     </main>

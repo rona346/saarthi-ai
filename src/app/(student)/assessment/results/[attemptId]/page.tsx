@@ -15,18 +15,15 @@ import { getDatabase } from "@/server/db/client";
 
 export const metadata: Metadata = { title: "Diagnostic results | Saarthi AI" };
 
-async function DiagnosticResults({
-  params,
-}: PageProps<"/assessment/results/[attemptId]">) {
-  const student = await requireVerifiedStudent();
-  const { attemptId } = await params;
-  if (!attemptIdSchema.safeParse(attemptId).success) notFound();
-  const attempt = await Promise.resolve()
-    .then(() => ownedAssessment(getDatabase(), student.id, attemptId, "results"))
-    .catch((error: unknown) => {
-      unstable_rethrow(error);
-      return undefined;
-    });
+type AssessmentResults = Awaited<ReturnType<typeof ownedAssessment>>;
+
+function DiagnosticResults({
+  attempt,
+  attemptId,
+}: {
+  attempt: AssessmentResults | undefined;
+  attemptId: string;
+}) {
   if (attempt === undefined) {
     return (
       <Surface className="grid gap-3 p-6">
@@ -140,12 +137,25 @@ async function DiagnosticResults({
   );
 }
 
-export default function AssessmentResultsPage(
+export default async function AssessmentResultsPage(
   props: PageProps<"/assessment/results/[attemptId]">,
 ) {
+  const { params } = props;
+  const student = await requireVerifiedStudent();
+  const { attemptId } = await params;
+  if (!attemptIdSchema.safeParse(attemptId).success) notFound();
+  const attempt = await Promise.resolve()
+    .then(() => ownedAssessment(getDatabase(), student.id, attemptId, "results"))
+    .catch((error: unknown) => {
+      unstable_rethrow(error);
+      return undefined;
+    });
+  if (attempt === null) notFound();
+  if (attempt?.state === "draft") redirect(`/assessment/${attemptId}`);
+  if (attempt && attempt.state !== "results") notFound();
   return (
     <Suspense fallback={<p role="status">Loading your results…</p>}>
-      <DiagnosticResults {...props} />
+      <DiagnosticResults attempt={attempt} attemptId={attemptId} />
     </Suspense>
   );
 }

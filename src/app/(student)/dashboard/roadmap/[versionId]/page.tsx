@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RoadmapView } from "@/features/roadmap/roadmap-view";
+import { requireVerifiedStudent } from "@/server/auth/session";
 import { getStudentRoadmapVersion } from "@/server/roadmap/persistence";
 
 export const metadata: Metadata = { title: "Saved roadmap version | Saarthi AI" };
@@ -11,6 +12,7 @@ export default async function RoadmapVersionPage({
 }: {
   params: Promise<{ versionId: string }>;
 }) {
+  await requireVerifiedStudent();
   const { versionId } = await params;
   const saved = await getStudentRoadmapVersion(versionId);
   if (!saved) notFound();
