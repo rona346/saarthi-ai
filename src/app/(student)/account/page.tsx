@@ -71,7 +71,7 @@ async function StudentAccount({ student }: { student: { id: string; name: string
   );
 }
 
-export default async function AccountPage() {
+async function AuthenticatedAccount() {
   const student = await requireVerifiedStudent();
   return (
     <main className="bg-canvas text-ink min-h-dvh px-5 py-6 sm:px-8">
@@ -100,5 +100,21 @@ export default async function AccountPage() {
         </Suspense>
       </div>
     </main>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="bg-canvas text-ink min-h-dvh px-5 py-6 sm:px-8">
+          <p role="status" className="mx-auto max-w-3xl">
+            Checking your session…
+          </p>
+        </main>
+      }
+    >
+      <AuthenticatedAccount />
+    </Suspense>
   );
 }

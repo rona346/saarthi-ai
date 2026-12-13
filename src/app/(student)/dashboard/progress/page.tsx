@@ -26,7 +26,7 @@ async function RecentActivity({
   return <ProgressActivity activity={await result} />;
 }
 
-export default async function ProgressPage() {
+export async function ProgressContent() {
   await requireVerifiedStudent();
   const result = await getStudentProgress();
   if (result.status === "unauthorized") redirect("/login");
@@ -70,5 +70,13 @@ export default async function ProgressPage() {
         </Surface>
       )}
     </div>
+  );
+}
+
+export default function ProgressPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading your progress…</p>}>
+      <ProgressContent />
+    </Suspense>
   );
 }

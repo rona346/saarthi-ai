@@ -137,10 +137,11 @@ function DiagnosticResults({
   );
 }
 
-export default async function AssessmentResultsPage(
-  props: PageProps<"/assessment/results/[attemptId]">,
-) {
-  const { params } = props;
+async function AssessmentResultsContent({
+  params,
+}: {
+  params: PageProps<"/assessment/results/[attemptId]">["params"];
+}) {
   const student = await requireVerifiedStudent();
   const { attemptId } = await params;
   if (!attemptIdSchema.safeParse(attemptId).success) notFound();
@@ -153,9 +154,15 @@ export default async function AssessmentResultsPage(
   if (attempt === null) notFound();
   if (attempt?.state === "draft") redirect(`/assessment/${attemptId}`);
   if (attempt && attempt.state !== "results") notFound();
+  return <DiagnosticResults attempt={attempt} attemptId={attemptId} />;
+}
+
+export default function AssessmentResultsPage(
+  props: PageProps<"/assessment/results/[attemptId]">,
+) {
   return (
     <Suspense fallback={<p role="status">Loading your results…</p>}>
-      <DiagnosticResults attempt={attempt} attemptId={attemptId} />
+      <AssessmentResultsContent params={props.params} />
     </Suspense>
   );
 }

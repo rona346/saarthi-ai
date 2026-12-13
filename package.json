@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",
+    "@vercel/blob": "^2.9.0",
     "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

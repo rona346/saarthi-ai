@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { get } from "@vercel/blob";
 import { z } from "zod";
 import type { QuestionPrompt } from "@/features/assessment/model";
 
@@ -48,6 +49,9 @@ const bankSchema = z.strictObject({
 export type AssessmentBank = z.infer<typeof bankSchema>;
 type PrivateQuestion = AssessmentBank["questions"][number];
 
+const blobCache = new Map<string, Promise<AssessmentBank | null>>();
+const maxBlobCacheEntries = 4;
+
 export function getBank(id: string): AssessmentBank | null {
   const path = process.env.SAARTHI_FRONTEND_BANK_PATH;
   if (id !== frontendDiagnostic.id || !path || !isAbsolute(path)) return null;
@@ -60,6 +64,62 @@ export function getBank(id: string): AssessmentBank | null {
     // The file path and the private payload must never reach application logs.
     return null;
   }
+}
+
+async function loadBlobBank(pathname: string): Promise<AssessmentBank | null> {
+  try {
+    const result = await get(pathname, { access: "private" });
+    if (!result || result.statusCode !== 200 || !result.stream) return null;
+    const chunks: Uint8Array[] = [];
+    const reader = result.stream.getReader();
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      chunks.push(chunk.value);
+    }
+    const bytes = new Uint8Array(
+      chunks.reduce((size, chunk) => size + chunk.length, 0),
+    );
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const artifact: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const parsed = bankSchema.safeParse(artifact);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getBankAsync(id: string): Promise<AssessmentBank | null> {
+  if (id !== frontendDiagnostic.id) return null;
+  const pathname = process.env.SAARTHI_FRONTEND_BANK_BLOB_PATH;
+  if (!pathname) return getBank(id);
+  if (
+    pathname.startsWith("/") ||
+    pathname.includes("\\") ||
+    pathname.includes("://") ||
+    pathname.includes("?") ||
+    pathname.includes("#") ||
+    pathname.split("/").includes("..")
+  )
+    return null;
+  let cached = blobCache.get(pathname);
+  if (!cached) {
+    if (blobCache.size >= maxBlobCacheEntries) {
+      const oldest = blobCache.keys().next().value;
+      if (oldest) blobCache.delete(oldest);
+    }
+    cached = loadBlobBank(pathname);
+    blobCache.set(pathname, cached);
+  }
+  return cached;
+}
+
+export function clearBankCacheForTests() {
+  blobCache.clear();
 }
 
 export function bankFingerprint(bank: AssessmentBank) {

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import ProgressLoading from "@/app/(student)/dashboard/progress/loading";
-import ProgressPage from "@/app/(student)/dashboard/progress/page";
+import { ProgressContent } from "@/app/(student)/dashboard/progress/page";
 import { StudentDashboard } from "@/features/dashboard/student-dashboard";
 import { getRecentLearningActivity } from "@/server/progress/activity";
 import type { StudentProgress } from "@/server/progress/contract";
@@ -10,6 +10,12 @@ import { getStudentNextStep } from "@/server/progress/next-step";
 import { getStudentProgress } from "@/server/progress/read-model";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/server/auth/session", () => ({
+  requireVerifiedStudent: vi.fn().mockResolvedValue({
+    id: "synthetic-progress-student",
+    name: "Synthetic Student",
+  }),
+}));
 vi.mock("@/server/progress/activity", () => ({ getRecentLearningActivity: vi.fn() }));
 vi.mock("@/server/progress/next-step", () => ({ getStudentNextStep: vi.fn() }));
 vi.mock("@/server/progress/read-model", () => ({ getStudentProgress: vi.fn() }));
@@ -81,7 +87,7 @@ const ready: StudentProgress = {
 };
 
 async function renderProgress() {
-  const stream = await renderToReadableStream(await ProgressPage());
+  const stream = await renderToReadableStream(await ProgressContent());
   await stream.allReady;
   return (await new Response(stream).text()).replaceAll("<!-- -->", "");
 }
@@ -132,7 +138,7 @@ it("redirects unauthorized students using the existing login route", async () =>
     version: 1,
     status: "unauthorized",
   });
-  await expect(ProgressPage()).rejects.toMatchObject({
+  await expect(ProgressContent()).rejects.toMatchObject({
     digest: expect.stringContaining(";/login;"),
   });
   expect(getStudentNextStep).not.toHaveBeenCalled();
@@ -197,7 +203,7 @@ it("starts both insight reads and streams the progress overview and each insight
     Promise.withResolvers<Awaited<ReturnType<typeof getRecentLearningActivity>>>();
   vi.mocked(getStudentNextStep).mockReturnValueOnce(recommendation.promise);
   vi.mocked(getRecentLearningActivity).mockReturnValueOnce(activity.promise);
-  const page = await ProgressPage();
+  const page = await ProgressContent();
   expect(getStudentNextStep).toHaveBeenCalledOnce();
   expect(getRecentLearningActivity).toHaveBeenCalledOnce();
 

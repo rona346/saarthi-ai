@@ -15,14 +15,22 @@ import {
   studentProfiles,
   studentSelfReportedSkills,
 } from "@/server/db/schema/student";
-import { bankFingerprint, frontendDiagnostic, getBank, publicQuestions } from "./bank";
+import {
+  bankFingerprint,
+  frontendDiagnostic,
+  getBank,
+  getBankAsync,
+  publicQuestions,
+} from "./bank";
 import { attemptIdSchema, gradeAssessment, readAnswers } from "./evaluation";
 
 type Database<S extends Record<string, unknown>> = PgDatabase<PgQueryResultHKT, S>;
 export const attemptLimit = 3;
 
-function bankFor(version: { id: string; fingerprint: string }) {
-  const bank = getBank(version.id);
+async function bankFor(version: { id: string; fingerprint: string }) {
+  const bank = process.env.SAARTHI_FRONTEND_BANK_BLOB_PATH
+    ? await getBankAsync(version.id)
+    : getBank(version.id);
   if (!bank || bankFingerprint(bank) !== version.fingerprint) {
     throw new Error("The stored diagnostic version does not match its question bank.");
   }
@@ -196,7 +204,7 @@ export async function startAssessment<S extends Record<string, unknown>>(
         ),
       );
     if (active) {
-      bankFor(active.version);
+      await bankFor(active.version);
       return { ok: true, id: active.id } as const;
     }
 
@@ -220,7 +228,7 @@ export async function startAssessment<S extends Record<string, unknown>>(
         ok: false,
         error: "The diagnostic is temporarily unavailable.",
       } as const;
-    bankFor(version);
+    await bankFor(version);
 
     const [{ last }] = await tx
       .select({ last: max(assessmentAttempts.attemptNumber) })
@@ -272,7 +280,7 @@ export async function ownedAssessment<S extends Record<string, unknown>>(
       if (view === "results" && !attempt.submittedAt)
         return { state: "draft" } as const;
 
-      const bank = bankFor(version);
+      const bank = await bankFor(version);
       const summary = {
         id: attempt.id,
         version: version.version,
@@ -380,7 +388,7 @@ export async function saveAssessment<S extends Record<string, unknown>>(
       .from(assessmentVersions)
       .where(eq(assessmentVersions.id, attempt.versionId));
     if (!version) throw new Error("Missing diagnostic version.");
-    const bank = bankFor(version);
+    const bank = await bankFor(version);
     const parsed = readAnswers(bank, form, submit);
     if (!parsed.ok) return parsed;
 

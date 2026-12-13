@@ -8,6 +8,14 @@ variable `SAARTHI_FRONTEND_BANK_PATH` to its absolute path. Provision the mount 
 each runtime instance. Deployments with a build or runtime packaging step must
 explicitly provide the mount to the running server.
 
+For Vercel deployments, use a private Vercel Blob store instead of a filesystem
+mount. Set `SAARTHI_FRONTEND_BANK_BLOB_PATH` to the immutable object pathname.
+The server retrieves it with the private Blob SDK; the pathname, Blob URL,
+credentials and payload remain server-only. Use separate stores or immutable
+environment-specific pathnames for Preview/Staging and Production. Vercel's
+project-scoped OIDC authentication is preferred; do not add a client-visible
+Blob URL or signed URL to an assessment response.
+
 For local authorized runs, `.saarthi-private/` is an ignored staging directory.
 Keep the production bank and parity suite in approved private storage. Exclude
 them and server build artifacts from public source, build uploads and caches.

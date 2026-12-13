@@ -109,9 +109,9 @@ async function StudentOnboarding({
   );
 }
 
-export default async function OnboardingPage({
+async function AuthenticatedOnboarding({
   searchParams,
-}: PageProps<"/onboarding">) {
+}: Pick<PageProps<"/onboarding">, "searchParams">) {
   const student = await requireVerifiedStudent();
   return (
     <main className="bg-canvas min-h-dvh px-5 py-6 sm:px-8">
@@ -134,5 +134,19 @@ export default async function OnboardingPage({
         <StudentOnboarding searchParams={searchParams} student={student} />
       </Suspense>
     </main>
+  );
+}
+
+export default function OnboardingPage(props: PageProps<"/onboarding">) {
+  return (
+    <Suspense
+      fallback={
+        <p role="status" className="mt-8 text-center">
+          Loading your profile…
+        </p>
+      }
+    >
+      <AuthenticatedOnboarding searchParams={props.searchParams} />
+    </Suspense>
   );
 }

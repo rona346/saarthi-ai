@@ -60,10 +60,11 @@ function DiagnosticAttempt({
   );
 }
 
-export default async function AssessmentAttemptPage(
-  props: PageProps<"/assessment/[attemptId]">,
-) {
-  const { params } = props;
+async function AssessmentAttemptContent({
+  params,
+}: {
+  params: PageProps<"/assessment/[attemptId]">["params"];
+}) {
   const student = await requireVerifiedStudent();
   const { attemptId } = await params;
   if (!attemptIdSchema.safeParse(attemptId).success) notFound();
@@ -76,9 +77,15 @@ export default async function AssessmentAttemptPage(
   if (attempt === null) notFound();
   if (attempt?.state === "submitted") redirect(`/assessment/results/${attemptId}`);
   if (attempt && attempt.state !== "form") notFound();
+  return <DiagnosticAttempt attempt={attempt} attemptId={attemptId} />;
+}
+
+export default function AssessmentAttemptPage(
+  props: PageProps<"/assessment/[attemptId]">,
+) {
   return (
     <Suspense fallback={<p role="status">Loading your attempt…</p>}>
-      <DiagnosticAttempt attempt={attempt} attemptId={attemptId} />
+      <AssessmentAttemptContent params={props.params} />
     </Suspense>
   );
 }
