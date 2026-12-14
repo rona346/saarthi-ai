@@ -72,7 +72,9 @@ describe("auth route diagnostics", () => {
     getAuthEnv.mockReturnValue({ BETTER_AUTH_URL: origin });
     getMailEnv.mockReturnValue({});
     getAuth.mockImplementation(() => {
-      throw new Error("database URL and reset token must not be logged");
+      const error = new Error("postgres://user:password@host/db reset-token");
+      Object.assign(error, { code: "28P01" });
+      throw error;
     });
     const output = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
@@ -86,8 +88,13 @@ describe("auth route diagnostics", () => {
       });
       const diagnostic = output.mock.calls.flat().join(" ");
       expect(diagnostic).toContain("auth_route_exception");
+      expect(diagnostic).toContain('"errorName":"Error"');
+      expect(diagnostic).toContain('"sqlState":"28P01"');
+      expect(diagnostic).toContain('"phase":"auth-initialization"');
       expect(diagnostic).not.toContain("database URL");
       expect(diagnostic).not.toContain("reset token");
+      expect(diagnostic).not.toContain("postgres://");
+      expect(diagnostic).not.toContain("password");
     } finally {
       output.mockRestore();
     }
@@ -111,6 +118,31 @@ describe("auth route diagnostics", () => {
         "Authentication is temporarily unavailable.",
       );
       expect(output.mock.calls.flat().join(" ")).toContain("better_auth_5xx");
+    } finally {
+      output.mockRestore();
+    }
+  });
+
+  it("classifies handler failures as request handling and redacts unsafe metadata", async () => {
+    getAuthEnv.mockReturnValue({ BETTER_AUTH_URL: origin });
+    getMailEnv.mockReturnValue({});
+    getAuth.mockReturnValue({});
+    const customError = new Error("private database URL and token");
+    Object.assign(customError, { name: "SensitiveError", code: "not-sqlstate" });
+    toNextJsHandler.mockReturnValue({
+      POST: vi.fn(async () => {
+        throw customError;
+      }),
+    });
+    const output = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const response = await POST(request());
+      expect(response.status).toBe(503);
+      const diagnostic = output.mock.calls.flat().join(" ");
+      expect(diagnostic).toContain('"phase":"request-handling"');
+      expect(diagnostic).toContain('"errorName":"UnknownError"');
+      expect(diagnostic).not.toContain("private database URL");
+      expect(diagnostic).not.toContain("not-sqlstate");
     } finally {
       output.mockRestore();
     }

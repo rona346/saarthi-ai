@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getAuth } from "@/server/auth";
 import {
   recordAuthDiagnostic,
+  recordAuthFailure,
   withAuthDiagnosticContext,
 } from "@/server/auth/diagnostics";
 import { handleAuthPost } from "@/server/auth/http";
@@ -21,23 +22,27 @@ export async function POST(request: Request) {
       });
     };
 
+    let phase: "auth-initialization" | "request-handling" = "auth-initialization";
     try {
       let origin: string;
       try {
         origin = new URL(getAuthEnv().BETTER_AUTH_URL).origin;
         recordAuthDiagnostic("auth_config_validated", { category: "auth-config" });
       } catch (error) {
-        recordAuthDiagnostic("auth_config_validation_failed", {
-          category: "auth-config",
-          errorCode: error instanceof Error ? error.name : "unknown",
-        });
+        recordAuthFailure(
+          "auth_config_validation_failed",
+          error,
+          "auth-initialization",
+        );
         throw error;
       }
       const response = await handleAuthPost(
         request,
         origin,
         (input) => {
+          phase = "auth-initialization";
           const handlers = toNextJsHandler(getAuth());
+          phase = "request-handling";
           return input.method === "GET" ? handlers.GET(input) : handlers.POST(input);
         },
         () => {
@@ -53,10 +58,7 @@ export async function POST(request: Request) {
       );
       return addCorrelationHeader(response);
     } catch (error) {
-      recordAuthDiagnostic("auth_route_exception", {
-        category: "route-exception",
-        errorCode: error instanceof Error ? error.name : "unknown",
-      });
+      recordAuthFailure("auth_route_exception", error, phase);
       return addCorrelationHeader(
         Response.json(
           { message: "Authentication is temporarily unavailable." },

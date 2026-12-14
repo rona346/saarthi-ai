@@ -5,7 +5,30 @@ type AuthDiagnosticContext = {
   startedAt: number;
 };
 
+export type AuthFailurePhase = "auth-initialization" | "request-handling";
+
+type AuthDiagnosticDetails = {
+  category: string;
+  status?: number;
+  errorCode?: string;
+  errorName?: string;
+  sqlState?: string;
+  phase?: AuthFailurePhase;
+};
+
 const storage = new AsyncLocalStorage<AuthDiagnosticContext>();
+const safeErrorNames = new Set([
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "DatabaseError",
+  "PostgresError",
+  "TimeoutError",
+]);
 
 export type AuthDiagnosticEvent =
   | "auth_config_validated"
@@ -22,7 +45,7 @@ export function withAuthDiagnosticContext<T>(correlationId: string, callback: ()
 
 export function recordAuthDiagnostic(
   event: AuthDiagnosticEvent,
-  details: { category: string; status?: number; errorCode?: string },
+  details: AuthDiagnosticDetails,
 ) {
   const context = storage.getStore();
   if (!context) return;
@@ -38,4 +61,41 @@ export function recordAuthDiagnostic(
   } catch {
     // Diagnostics are best-effort and must never affect auth behavior.
   }
+}
+
+function safeErrorName(error: unknown) {
+  try {
+    const name = error instanceof Error ? error.name : "UnknownError";
+    return safeErrorNames.has(name) ? name : "UnknownError";
+  } catch {
+    return "UnknownError";
+  }
+}
+
+function safeSqlState(error: unknown) {
+  try {
+    if (!error || typeof error !== "object") return undefined;
+    const code = (error as { code?: unknown }).code;
+    return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function recordAuthFailure(
+  event: "auth_config_validation_failed" | "auth_route_exception",
+  error: unknown,
+  phase: AuthFailurePhase,
+) {
+  const sqlState = safeSqlState(error);
+  recordAuthDiagnostic(event, {
+    category: sqlState
+      ? "postgresql"
+      : phase === "auth-initialization"
+        ? "initialization"
+        : "runtime",
+    errorName: safeErrorName(error),
+    sqlState,
+    phase,
+  });
 }
